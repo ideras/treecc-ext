@@ -39,9 +39,9 @@ const contexts: [text: string, kind: string][] = [
   ["%node A = { int ", "none"],
   ["%enum A = { ", "none"],
   ["%option ", "option"],
-  ["%option lang = ", "language"],
-  ['%option lang = "', "language"],
-  ['%option prefix = "', "none"],
+  ["%option lang = ", "option-value"],
+  ['%option lang = "', "option-value"],
+  ['%option prefix = "', "option-value"],
   ["%decls ", "literal"],
   ["%operation ", "type"],
   ["%operation %inline ", "type"],
@@ -72,7 +72,7 @@ for (const [text, kind] of contexts) {
 
 function suggest(text: string): Item[] {
   const spec = parse(["a.tc"], () => text);
-  return itemsFor(contextAfter(text), spec, () => false).toSorted((a, b) => a.group - b.group);
+  return itemsFor(contextAfter(text, spec.language === "C++17"), spec, () => false).toSorted((a, b) => a.group - b.group);
 }
 
 function labels(text: string): string[] {
@@ -102,7 +102,37 @@ test("a parent cannot be the node itself or inherit from it", () => {
 test("node types are inserted as pointers", () => {
   const items = suggest(`${nodes}%operation void g(`);
   assert.equal(items.find(({ label }) => label === "Expr")?.snippet, "Expr *");
-  assert.equal(items.find(({ label }) => label === "Kind")?.snippet, "Kind");
+  assert.equal(items.find(({ label }) => label === "Kind")?.snippet, undefined);
+});
+
+const cpp17Contexts: [text: string, kind: string][] = [
+  ["%node A = { std::vector<", "type-argument"],
+  ["%node A = { std::map<int, ", "type-argument"],
+  ["%node A = { std::vector<ptr<", "type-argument"],
+  ["%node A = { std::array<int, 4> x; ", "field"],
+  ["%node A = { std::array<int, 1'000> x; ", "field"],
+  ["%node A = { std::vector<int> ", "none"],
+  ["%operation std::optional<", "type-argument"],
+  ["%operation std::function<int(int)> f(", "parameter"],
+  ["%operation void f(std::map<int, int> a, ", "parameter"],
+  ["%operation void f(std::map<int, int> a)\n", "declaration"],
+  ['f(A) { return R"(})"; }\n', "declaration"],
+];
+
+for (const [text, kind] of cpp17Contexts) {
+  test(`C++17 context after ${JSON.stringify(text)}`, () => assert.equal(contextAfter(text, true).kind, kind));
+}
+
+test("C++17 fields can own or borrow a node", () => {
+  const text = `${nodes.replace("C++", "C++17")}%option ptr_name = own\n%node Call Expr = { `;
+  const found = labels(text);
+  assert.ok(found.includes("own<Expr>"));
+  assert.ok(found.includes("Expr *"));
+  assert.ok(labels(`${text}std::vector<own<`).includes("Expr"));
+});
+
+test("ownership suggests its modes", () => {
+  assert.deepEqual(labels("%option ownership = "), ["unique", "shared"]);
 });
 
 test("operations are suggested where a case can start", () => {

@@ -1,0 +1,13 @@
+cpp17-types.tc:6:7: error: node type 'Expr' cannot be used by value; use 'ptr<Expr>' or 'Expr *'
+cpp17-types.tc:7:14: error: node type 'Later' cannot be used by value; use 'ptr<Later>' or 'Later *'
+cpp17-types.tc:8:11: error: C-style arrays are not supported; use 'std::array' instead
+cpp17-types.tc:9:6: error: function declarators are not supported; use 'std::function' instead
+cpp17-types.tc:9:22: error: field name expected
+cpp17-types.tc:10:13: error: field name expected
+cpp17-types.tc:11:13: error: '<' is never closed
+cpp17-types.tc:11:26: error: field declaration expected
+cpp17-types.tc:16:12: error: node type 'Expr' cannot be used by value; use 'ptr<Expr>' or 'Expr *'
+cpp17-types.tc:19:21: error: operation class name must be a single identifier
+cpp17-types.tc:19:42: error: node type 'Expr' cannot be used by value; use 'ptr<Expr>' or 'Expr *'
+cpp17-types.tc:22:17: error: 'ptr<Expr>' is not a valid trigger type
+cpp17-types.tc:22:17: error: operation 'own' has no cases

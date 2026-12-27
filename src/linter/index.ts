@@ -1,4 +1,4 @@
-import { checkNodes, checkOperations } from "./checks.ts";
+import { checkNodes, checkOperations, checkOptions } from "./checks.ts";
 import { Reporter, simplify, sortByPosition, type Diagnostic } from "./diagnostics.ts";
 import { Specification } from "./model.ts";
 import { Parser, type ReadFile } from "./parser.ts";
@@ -23,6 +23,7 @@ export function parse(rootFiles: string[], readFile: ReadFile, reporter = new Re
 export function analyze(rootFiles: string[], readFile: ReadFile): Diagnostic[] {
   const reporter = new Reporter();
   const spec = parse(rootFiles, readFile, reporter);
+  checkOptions(spec, reporter);
   checkNodes(spec, reporter);
   checkOperations(spec, reporter);
   return reporter.diagnostics;

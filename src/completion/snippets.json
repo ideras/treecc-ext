@@ -50,6 +50,11 @@
     "text": "%option lang = \"C++\""
   },
   {
+    "label": "%option-cpp17",
+    "description": "Generate C++17",
+    "text": "%option lang = \"C++17\""
+  },
+  {
     "label": "%option",
     "description": "Treecc option",
     "text": "%option ${1:name}"

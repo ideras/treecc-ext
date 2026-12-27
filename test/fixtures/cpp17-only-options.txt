@@ -1,0 +1,3 @@
+cpp17-only-options.tc:2:9: error: option 'ownership' is only supported for C++17
+cpp17-only-options.tc:3:9: error: option 'ptr_name' is only supported for C++17
+cpp17-only-options.tc:4:9: error: option 'kind_type' is only supported for C++17

@@ -14,6 +14,8 @@ const mutationsPerFile = Number(process.env.MUTATIONS ?? 20);
 
 // Treecc crashes on an include cycle, and accepts or hangs on an inheritance cycle.
 const knownDifferences = ["include-cycle.tc", "inheritance-cycle.tc"];
+// Treecc stops at these errors, while the linter continues.
+const aborts = /^(raw string delimiter|C\+\+ literal) is too long$/;
 const notes = /^(previous declaration|operation declared|first definition) here$/;
 
 function readFile(path: string): string | undefined {
@@ -48,12 +50,13 @@ function assertSame(path: string, context?: string): void {
   if (errors.some((message) => message.endsWith("inherits from itself"))) return;
   const expected = treeccErrors(path);
   if (expected === "crash") assert.notEqual(errors.length, 0, context);
+  else if (expected.some((message) => aborts.test(message))) assert.ok(errors.some((message) => aborts.test(message)), context);
   else assert.deepEqual(errors, expected, context);
 }
 
 function listSourceFiles(): string[] {
   if (!treeccSource) return [];
-  return ["examples", "tests"].flatMap((folder) =>
+  return ["examples", "tests", "tests/cpp17", "tests/input_files"].flatMap((folder) =>
     readdirSync(join(treeccSource, folder))
       .filter((name) => /\.(tc|tst)$/.test(name))
       .map((name) => join(treeccSource, folder, name)),

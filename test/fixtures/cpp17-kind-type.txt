@@ -1,0 +1,1 @@
+cpp17-kind-type.tc:3:7: error: 'Kind' is also the name of the generated kind type; rename one of them, for example with %option kind_type = "NodeKind"

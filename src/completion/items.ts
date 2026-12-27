@@ -1,5 +1,5 @@
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
-import { languageNames, needsValue, optionNames } from "../linter/options.ts";
+import { languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
 import type { Context } from "./context.ts";
 import { directiveDocs, optionDocs } from "./documentation.ts";
 import snippets from "./snippets.json" with { type: "json" };
@@ -35,7 +35,8 @@ export function itemsFor(context: Context, spec: Specification, isCurrentCase: (
       ...directiveItems(["%virtual", "%inline", "%split"].filter((flag) => !includes(context.used, flag))),
     ];
     case "option": return optionNames.map(optionItem);
-    case "language": return languageItems(context.isQuoted);
+    case "option-value": return optionValueItems(context.option, context.isQuoted);
+    case "type-argument": return typeArgumentItems(spec);
     case "trigger": return triggerItems(spec, context.operation, context.previous, isCurrentCase);
   }
 }
@@ -80,9 +81,28 @@ function parentItems(spec: Specification, name: string): Item[] {
 
 function typeItems(spec: Specification): Item[] {
   const declared = [...spec.nodes.values()].filter(({ kind }) => kind === "node" || kind === "enum");
-  const suffix = spec.usesPointers ? " *" : "";
   return [
-    ...declared.map((node) => ({ ...nodeItem(node, 0), snippet: node.kind === "node" ? node.name + suffix : node.name })),
+    ...declared.flatMap((node) => (node.kind === "node" ? nodeTypeItems(node, spec) : [nodeItem(node, 0)])),
+    ...builtInTypes.map((label) => ({ label, kind: "type", group: 1 }) as const),
+  ];
+}
+
+function nodeTypeItems(node: TreeNode, spec: Specification): Item[] {
+  const item = nodeItem(node, 0);
+  const pointer = { ...item, snippet: `${node.name} *` };
+  if (spec.language !== "C++17") return [spec.usesPointers ? pointer : item];
+  const owned = `${spec.pointerName}<${node.name}>`;
+  return [
+    { ...pointer, label: `${node.name} *`, detail: "borrowed node" },
+    { ...item, label: owned, snippet: owned, detail: "owned child" },
+  ];
+}
+
+/** Lists what can go between `<` and `>`, where nodes are written without a pointer. */
+function typeArgumentItems(spec: Specification): Item[] {
+  const declared = [...spec.nodes.values()].filter(({ kind }) => kind === "node" || kind === "enum");
+  return [
+    ...declared.map((node) => nodeItem(node, 0)),
     ...builtInTypes.map((label) => ({ label, kind: "type", group: 1 }) as const),
   ];
 }
@@ -94,11 +114,13 @@ function optionItem(name: string): Item {
     snippet: needsValue(name) ? `${name} = ` : name,
     documentation: optionDocs[name],
     group: name === "lang" ? 0 : 1,
-    suggestsMore: name === "lang",
+    suggestsMore: name === "lang" || name === "ownership",
   };
 }
 
-function languageItems(isQuoted: boolean): Item[] {
+function optionValueItems(option: string, isQuoted: boolean): Item[] {
+  if (option === "ownership") return ownershipModes.map((label, group) => ({ label, kind: "value", group }));
+  if (option !== "lang") return [];
   return languageNames.map((name, group) => ({ label: isQuoted ? name : `"${name}"`, kind: "value", group }));
 }
 

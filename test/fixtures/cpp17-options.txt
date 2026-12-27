@@ -1,0 +1,7 @@
+cpp17-options.tc:1:9: error: option 'virtual_factory' is not supported for C++17
+cpp17-options.tc:3:9: error: 'arena' is not implemented yet for option 'ownership'
+cpp17-options.tc:4:9: error: invalid value for option 'ownership'
+cpp17-options.tc:5:9: error: invalid value for option 'ptr_name'
+cpp17-options.tc:6:9: error: invalid value for option 'kind_type'
+cpp17-options.tc:7:9: error: option 'no_reentrant' is not supported for C++17
+cpp17-options.tc:9:9: error: the language must be selected before the first node, enum or operation

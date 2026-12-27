@@ -23,21 +23,21 @@ export function registerCompletion(workspace: Workspace): vscode.Disposable {
       provideCompletionItems(document, position, _token, { triggerCharacter }) {
         const text = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
         const typed = text.match(/(?<![\w%])%?\w*$/)?.[0] ?? "";
-        const context = contextAfter(text.slice(0, text.length - typed.length));
+        const [spec] = workspace.parse(document);
+        const context = contextAfter(text.slice(0, text.length - typed.length), spec.language === "C++17");
         if (context.kind === "none" || (context.kind === "declaration" && triggerCharacter === " ")) return [];
         const range = findRange(document, position, typed, context);
-        const [spec] = workspace.parse(document);
         return itemsFor(context, spec, isCurrentCase(document, context)).map((item) => convertItem(item, range));
       },
     },
-    "%", "(", ",", "[", '"', " ",
+    "%", "(", ",", "[", "<", '"', " ",
   );
 }
 
 function findRange(document: vscode.TextDocument, position: vscode.Position, typed: string, context: Context): vscode.Range {
   const { text } = document.lineAt(position);
   const before = text.slice(0, position.character);
-  const isInString = context.kind === "language" && context.isQuoted;
+  const isInString = context.kind === "option-value" && context.isQuoted;
   const start = isInString ? before.lastIndexOf('"') + 1 : position.character - typed.length;
   const rest = text.slice(position.character).match(isInString ? /^[^"]*/ : /^\w*/)![0];
   return new vscode.Range(position.line, start, position.line, position.character + rest.length);

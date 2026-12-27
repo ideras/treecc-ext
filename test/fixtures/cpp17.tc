@@ -1,0 +1,28 @@
+%option lang = "C++17"
+%option ownership = shared
+%option ptr_name = own
+%option kind_type = NodeKind
+
+%node Expr %abstract %typedef
+%enum Kind = { Whole, Decimal }
+
+%node Call Expr =
+{
+	std::string name;
+	std::vector<own<Expr>> args;
+	std::map<std::string, std::array<int, 1'000>> table;
+	std::function<int(int, Expr *)> combine;
+	Expr *target;
+	mutable int cache;
+	%nocreate std::vector<int> values = {{1, 2}};
+}
+
+%operation std::optional<int> Tools::eval(Expr *e, const std::map<int, int> &env)
+eval(Call)
+{
+	const char *text = R"x(a brace } and a quote ")x";
+	return 1'000;
+}
+
+%operation %inline Kind join([Kind a], [Kind b])
+join(Kind, Kind) { return a; }

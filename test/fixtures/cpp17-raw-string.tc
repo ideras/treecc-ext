@@ -1,0 +1,8 @@
+%option lang = "C++17"
+%node Expr %typedef
+%operation int eval(Expr *e)
+eval(Expr)
+{
+	return R"(one
+two";
+}

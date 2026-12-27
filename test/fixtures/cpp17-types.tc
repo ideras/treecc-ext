@@ -1,0 +1,22 @@
+%option lang = "C++17"
+%node Expr %abstract %typedef
+
+%node Call Expr =
+{
+	Expr byValue;
+	const Later later;
+	int array[4];
+	int (*function)(int);
+	std::string;
+	std::vector<int unclosed;
+	Expr &reference;
+}
+%node Later Expr
+
+%operation Expr copy(Expr *e)
+copy(Expr) { }
+
+%operation %virtual void ns::Tools::show(Expr e, std::string name)
+show(Expr) { }
+
+%operation void own(ptr<Expr> e)
