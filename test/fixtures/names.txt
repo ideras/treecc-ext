@@ -1,0 +1,13 @@
+names.tc:8:7: error: node type 'Add' is already declared
+names.tc:4:7: note: previous declaration here
+names.tc:9:11: error: node type 'Missing' is not declared
+names.tc:10:7: error: node type 'Number' is already declared
+names.tc:6:7: note: previous declaration here
+names.tc:10:18: error: node type 'Add' is already declared
+names.tc:4:7: note: previous declaration here
+names.tc:12:16: error: operation 'f' is already declared
+names.tc:11:17: note: previous declaration here
+names.tc:14:1: error: operation 'g' is not declared
+names.tc:15:3: error: node type 'Unknown' is not declared
+names.tc:16:17: error: 'Nothing *' is not a valid trigger type
+names.tc:16:17: error: operation 'h' has no cases

@@ -1,0 +1,3 @@
+%node A %typedef
+%operation void f(A *a)
+f(A) { if (x) {

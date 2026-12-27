@@ -1,0 +1,2 @@
+inheritance-cycle.tc:2:9: error: node type 'B' inherits from itself
+inheritance-cycle.tc:3:9: error: node type 'C' inherits from itself

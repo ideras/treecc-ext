@@ -1,0 +1,16 @@
+%node A %typedef = { int x int y; }
+%bogus
+%node = { }
+%node B A = 5
+%enum E { X }
+%enum F = { }
+%option = 3
+%include 5
+%header
+%operation void (A *a)
+%operation void f A
+f A
+g(A,) {}
+% : $
+%decls int
+"open

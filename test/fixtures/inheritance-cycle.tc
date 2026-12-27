@@ -1,0 +1,3 @@
+%node A B
+%node B A
+%node C C

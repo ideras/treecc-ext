@@ -1,0 +1,2 @@
+ambiguous-cases.tc:10:1: warning: bad(Expr, Binary) and bad(Binary, Expr) both match (Add, Add): treecc uses bad(Binary, Expr)
+ambiguous-cases.tc:11:1: note: case that treecc uses

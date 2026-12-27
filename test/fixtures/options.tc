@@ -1,0 +1,5 @@
+%option lang = "Rust"
+%option unknown
+%option base = abc
+%option reentrant = yes
+%option prefix

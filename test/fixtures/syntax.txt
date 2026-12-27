@@ -1,0 +1,27 @@
+syntax.tc:2:1: error: unknown keyword '%bogus'
+syntax.tc:3:7: error: identifier expected
+syntax.tc:4:11: error: field definition block expected
+syntax.tc:4:13: error: invalid '5' character in input
+syntax.tc:5:9: error: '=' expected
+syntax.tc:6:13: error: no values were specified for the enumeration
+syntax.tc:7:9: error: option name expected
+syntax.tc:7:11: error: invalid '3' character in input
+syntax.tc:8:8: error: include filename expected
+syntax.tc:8:10: error: invalid '5' character in input
+syntax.tc:10:17: error: operation name expected
+syntax.tc:10:18: error: operation 'A' is not declared
+syntax.tc:10:20: error: '(' expected
+syntax.tc:10:21: error: operation 'a' is not declared
+syntax.tc:10:22: error: '(' expected
+syntax.tc:13:1: error: trigger types must end in '*'
+syntax.tc:13:1: error: default value required
+syntax.tc:13:1: error: operation 'g' has no cases
+syntax.tc:13:5: error: parameter declaration expected
+syntax.tc:13:7: error: declaration expected
+syntax.tc:14:1: error: '%' must be followed by a keyword, '{', or '%'
+syntax.tc:14:3: error: invalid ':' character in input
+syntax.tc:14:5: error: invalid '$' character in input
+syntax.tc:15:8: error: literal definition block expected
+syntax.tc:15:8: error: operation 'int' is not declared
+syntax.tc:15:10: error: '(' expected
+syntax.tc:16:1: error: end of line inside string

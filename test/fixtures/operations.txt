@@ -1,0 +1,12 @@
+operations.tc:9:16: error: default value required
+operations.tc:11:17: error: trigger types must end in '*'
+operations.tc:13:26: error: virtual operations must have at least one parameter
+operations.tc:13:26: error: operation 'noParameters' has no cases
+operations.tc:14:26: error: cannot use enumerated types as triggers for virtual operations
+operations.tc:14:26: error: operation 'onEnum' has no cases
+operations.tc:15:29: error: 'virtual' and 'inline' cannot be used together
+operations.tc:17:26: error: the first parameter of a virtual must be the trigger
+operations.tc:17:26: error: operation 'second' has no cases
+operations.tc:18:17: error: operation 'count' has no cases
+operations.tc:19:1: error: incorrect number of triggers for operation
+operations.tc:18:17: note: operation declared here

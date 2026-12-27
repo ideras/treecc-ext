@@ -1,0 +1,5 @@
+duplicate-cases.tc:10:1: error: node type 'Expr' is handled multiple times for operation 'single'
+duplicate-cases.tc:14:1: warning: case 'Add, Add' of operation 'multiple' is repeated: treecc uses only one of them
+duplicate-cases.tc:13:1: note: first case here
+duplicate-cases.tc:17:1: error: multiple definitions for operation 'plain'
+duplicate-cases.tc:16:1: note: first definition here

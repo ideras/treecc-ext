@@ -1,0 +1,5 @@
+inheritance.tc:2:7: error: base node type 'Base' must be declared with %typedef
+inheritance.tc:8:3: error: node type 'Child' does not inherit from 'Root'
+inheritance.tc:6:17: note: operation declared here
+inheritance.tc:10:16: warning: 'Kind' is an enumerated type, not a node type
+inheritance.tc:11:17: warning: 'One' is an enumerated value, not a node type

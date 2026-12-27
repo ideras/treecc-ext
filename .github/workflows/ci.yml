@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare with treecc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ideras/treecc
+          ref: develop
+          path: treecc
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Build treecc
+        run: |
+          cmake -S treecc -B treecc/build
+          cmake --build treecc/build --parallel --target treecc
+      - run: npm test
+        env:
+          TREECC: ${{ github.workspace }}/treecc/build/treecc
+          TREECC_SOURCE: ${{ github.workspace }}/treecc
+          REQUIRE_TREECC: "1"
+          MUTATIONS: "200"
+
+  build:
+    name: Build on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest, file: treecc-lint }
+          - { name: windows-x64, os: windows-latest, file: treecc-lint.exe }
+          - { name: macos-arm64, os: macos-latest, file: treecc-lint }
+          - { name: macos-x64, os: macos-15-intel, file: treecc-lint }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:cli
+      - name: Test the executable
+        run: node --test test/cli.test.ts
+        env:
+          TREECC_LINT: ${{ github.workspace }}/dist/${{ matrix.file }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: treecc-lint-${{ matrix.name }}
+          path: dist/${{ matrix.file }}

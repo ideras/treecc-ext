@@ -1,0 +1,11 @@
+%option lang = "C++"
+%node Base
+%node Root %typedef
+%node Other %typedef
+%node Child Other
+%operation void f(Root *r)
+f(Root) {}
+f(Child) {}
+%enum Kind = { One }
+%node FromEnum Kind
+%node FromValue One

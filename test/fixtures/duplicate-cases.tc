@@ -1,0 +1,17 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Binary Expr %abstract = { Expr *left; Expr *right; }
+%node Add Binary
+%node Sub Binary
+%node Number Expr = { int value; }
+
+%operation void single(Expr *e)
+single(Expr) {}
+single(Expr) {}
+%operation void multiple([Expr *a], [Expr *b])
+multiple(Expr, Expr) {}
+multiple(Add, Add) {}
+multiple(Add, Add) {}
+%operation void plain()
+plain() {}
+plain() {}

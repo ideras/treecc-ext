@@ -1,8 +1,9 @@
-# Treecc for VS Code
+# Treecc tools
 
 Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate C++.
 
-It has syntax highlighting, including the embedded C++, and snippets for the `%` directives.
+- **VS Code extension:** syntax highlighting, including the embedded C++, and snippets for the `%` directives.
+- **`treecc-lint`:** a command line tool that checks `.tc` files and shows the exact position of each problem.
 
 ## Install
 
@@ -15,18 +16,49 @@ Or run `code --install-extension treecc-0.1.0.vsix`.
 
 Open a `.tc` file. Type `%` to see the snippets, for example `%node` or `%operation`. If no list appears, press `Ctrl+Space`.
 
+## Check files from the command line
+
+```sh
+treecc-lint ast.tc
+```
+
+```
+ast.tc:9:17: error: node type 'Sub' is not handled in operation 'eval'
+```
+
+Files named in `%include` are checked too. If your project passes several files to treecc, pass the same files in the same order.
+
+The exit code is 1 if there are errors and 0 otherwise. Errors match the ones treecc reports. Warnings point out things treecc accepts silently, such as ambiguous cases, repeated cases in multiple dispatch, and cases that never run.
+
 ## Develop
 
-You need Node.js 24 or later.
+You need Node.js 24 or later. Building `treecc-lint` also needs [Bun](https://bun.com) 1.5.
 
 ```sh
 npm install
 npm test
 npm run typecheck
 npm run package
+npm run build:cli
+node src/cli.ts ast.tc
 ```
 
-`npm run package` creates the `.vsix` file.
+`npm run package` creates the `.vsix` file. `npm run build:cli` creates `dist/treecc-lint` for the system you are on. The last line runs the linter without building it.
+
+### Comparing with treecc
+
+The linter has its own parser, so the tests compare its errors with the real treecc if it is installed. These variables change what they compare:
+
+| Variable | Meaning |
+|---|---|
+| `TREECC` | treecc executable (default: `treecc`) |
+| `TREECC_SOURCE` | treecc source folder, to include its examples and tests |
+| `MUTATIONS` | random edits to try on each file (default: 20) |
+| `SEED` | a different set of random edits |
+
+There are two deliberate differences: files that include themselves and nodes that inherit from themselves are errors here, while treecc crashes, hangs or accepts them.
+
+After changing a message, run `UPDATE_FIXTURES=1 npm test` and review the changes in `test/fixtures`.
 
 ## License
 

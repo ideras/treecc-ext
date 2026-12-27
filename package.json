@@ -51,6 +51,7 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc",
+    "build:cli": "bun build src/cli.ts --compile --aot --trim --minify --outfile dist/treecc-lint",
     "package": "vsce package --no-dependencies"
   },
   "devDependencies": {

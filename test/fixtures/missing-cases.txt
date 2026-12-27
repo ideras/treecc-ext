@@ -1,0 +1,13 @@
+missing-cases.tc:8:17: error: operation 'none' has no cases
+missing-cases.tc:9:17: error: node type 'Sub' is not handled in operation 'some'
+missing-cases.tc:9:17: error: node type 'Number' is not handled in operation 'some'
+missing-cases.tc:11:17: error: case 'Number, Add' is missing from operation 'pairs'
+missing-cases.tc:11:17: error: case 'Number, Sub' is missing from operation 'pairs'
+missing-cases.tc:11:17: error: case 'Number, Number' is missing from operation 'pairs'
+missing-cases.tc:13:17: error: case 'Add, Add' is missing from operation 'many'
+missing-cases.tc:13:17: error: case 'Add, Sub' is missing from operation 'many'
+missing-cases.tc:13:17: error: case 'Add, Number' is missing from operation 'many'
+missing-cases.tc:13:17: error: case 'Sub, Add' is missing from operation 'many'
+missing-cases.tc:13:17: error: case 'Sub, Sub' is missing from operation 'many'
+missing-cases.tc:13:17: error: 3 more cases are missing
+missing-cases.tc:15:17: error: overlap between trigger types

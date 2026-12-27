@@ -1,0 +1,16 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Binary Expr %abstract = { Expr *left; Expr *right; }
+%node Add Binary
+%node Sub Binary
+%node Number Expr = { int value; }
+
+%node Add Expr
+%node Mul Missing
+%enum Number = { Add, One }
+%operation void f(Expr *e)
+%operation int f(Expr *e) = {0}
+f(Expr) {}
+g(Expr) {}
+f(Unknown) {}
+%operation void h(Nothing *n)

@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import oniguruma from "vscode-oniguruma";
 import textmate from "vscode-textmate";
 
 const require = createRequire(import.meta.url);
 const grammarPaths: Record<string, string> = {
-  "source.treecc": new URL("../syntaxes/treecc.tmLanguage.json", import.meta.url).pathname,
+  "source.treecc": fileURLToPath(new URL("../syntaxes/treecc.tmLanguage.json", import.meta.url)),
   "source.cpp": require.resolve("tm-grammars/grammars/cpp.json"),
 };
 

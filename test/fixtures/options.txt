@@ -1,0 +1,5 @@
+options.tc:1:9: error: invalid value for option 'lang'
+options.tc:2:9: error: unknown option 'unknown'
+options.tc:3:9: error: invalid value for option 'base'
+options.tc:4:9: error: option 'reentrant' does not take a value
+options.tc:5:9: error: option 'prefix' requires a value

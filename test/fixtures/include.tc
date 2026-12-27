@@ -1,0 +1,4 @@
+%option lang = "C++"
+%include "included-nodes.tc"
+%operation void f(Base *b)
+f(Base) {}

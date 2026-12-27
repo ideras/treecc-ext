@@ -1,0 +1,2 @@
+unreachable-cases.tc:10:1: warning: this case never runs: more specific cases cover everything it handles
+unreachable-cases.tc:18:1: warning: this case never runs: more specific cases cover everything it handles

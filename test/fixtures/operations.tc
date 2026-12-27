@@ -1,0 +1,19 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Binary Expr %abstract = { Expr *left; Expr *right; }
+%node Add Binary
+%node Sub Binary
+%node Number Expr = { int value; }
+
+%enum Kind = { One }
+%operation int noDefault(Expr *e)
+noDefault(Expr) { return 1; }
+%operation void byValue(Expr e)
+byValue(Expr) {}
+%operation %virtual void noParameters()
+%operation %virtual void onEnum(Kind k)
+%operation %virtual %inline void both(Expr *e)
+both(Expr) {}
+%operation %virtual void second(int x, [Expr *e])
+%operation void count([Expr *a], [Expr *b])
+count(Expr) {}

@@ -1,0 +1,1 @@
+byte-order-mark.tc:1:1: error: treecc cannot read a byte order mark: save the file as UTF-8 without BOM

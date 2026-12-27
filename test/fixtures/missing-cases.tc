@@ -1,0 +1,16 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Binary Expr %abstract = { Expr *left; Expr *right; }
+%node Add Binary
+%node Sub Binary
+%node Number Expr = { int value; }
+
+%operation void none(Expr *e)
+%operation void some(Expr *e)
+some(Add) {}
+%operation void pairs([Expr *a], [Expr *b])
+pairs(Binary, Expr) {}
+%operation void many([Expr *a], [Expr *b])
+many(Number, Number) {}
+%operation void overlap([Expr *a], [Binary *b])
+overlap(Expr, Binary) {}

@@ -1,0 +1,8 @@
+fields.tc:2:33: error: field 'x' is already declared
+fields.tc:2:26: note: previous declaration here
+fields.tc:2:38: error: field type does not end in '*'
+fields.tc:3:19: error: field 'y' is already declared
+fields.tc:4:26: note: previous declaration here
+fields.tc:4:19: error: field 'x' is already declared
+fields.tc:2:26: note: previous declaration here
+fields.tc:4:37: error: default values can only be specified for '%nocreate' fields

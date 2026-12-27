@@ -1,0 +1,25 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Binary Expr %abstract = { Expr *left; Expr *right; }
+%node Add Binary
+%node Sub Binary
+%node Number Expr = { int value; }
+
+%enum Kind = { Whole, Decimal, }
+
+%operation %virtual void print(Expr *this)
+print(Binary) { left->print(); /* } */ right->print(); }
+print(Number) { std::cout << '"' << "}" << value; }
+
+%operation %inline Kind join([Kind a], [Kind b]) = {Whole}
+join(Kind, Kind) { return Decimal; }
+join(Whole, Whole) { return Whole; }
+
+%operation int Tools::eval(Expr *e) = {0};
+eval(Add), eval(Sub) { return 0; }
+eval(Number) { return e->value; }
+
+%operation void start()
+start() {}
+%%
+int main() { return 0; }
