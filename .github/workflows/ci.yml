@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+  workflow_call:
   push:
     branches: [main]
 
@@ -67,10 +68,17 @@ jobs:
         run: node --test test/cli.test.ts
         env:
           TREECC_LINT: ${{ github.workspace }}/dist/${{ matrix.file }}
+      - name: Package for Windows
+        if: runner.os == 'Windows'
+        run: Compress-Archive dist/treecc-lint.exe, LICENSE treecc-lint-${{ matrix.name }}.zip
+      - name: Package for Linux and macOS
+        if: runner.os != 'Windows'
+        run: tar -czf treecc-lint-${{ matrix.name }}.tar.gz LICENSE -C dist treecc-lint
       - uses: actions/upload-artifact@v7
         with:
           name: treecc-lint-${{ matrix.name }}
-          path: dist/${{ matrix.file }}
+          path: treecc-lint-${{ matrix.name }}.*
+          if-no-files-found: error
 
   vscode:
     name: VS Code ${{ matrix.version }} on ${{ matrix.os }}
@@ -100,3 +108,4 @@ jobs:
         with:
           name: vscode-extension
           path: "*.vsix"
+          if-no-files-found: error
