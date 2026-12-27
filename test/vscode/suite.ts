@@ -57,6 +57,18 @@ const tests: Record<string, () => Promise<void>> = {
     await vscode.commands.executeCommand("undo");
   },
 
+  async "accepting %option opens the list of options"() {
+    const editor = await open("eval.tc");
+    const original = editor.document.getText();
+    await insert("eval.tc", 0, "\n");
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand("type", { text: "%option" });
+    await acceptSuggestion(editor, "%option ");
+    await acceptSuggestion(editor, "%option lang = ");
+    await acceptSuggestion(editor, '%option lang = "C++"');
+    await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), original));
+  },
+
   async "a byte order mark is an error"() {
     const uri = locate("mark.tc");
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode("\uFEFF%node A\n"));
@@ -87,6 +99,16 @@ function open(name: string): Thenable<vscode.TextEditor> {
 async function insert(name: string, line: number, text: string): Promise<void> {
   const editor = await open(name);
   await editor.edit((edit) => edit.insert(new vscode.Position(line, 0), text));
+}
+
+/** Accepts the first suggestion once the list opens, and checks the first line. */
+async function acceptSuggestion({ document }: vscode.TextEditor, expected: string): Promise<void> {
+  const before = document.lineAt(0).text;
+  for (let attempt = 0; attempt < 50 && document.lineAt(0).text === before; attempt++) {
+    await pause(100);
+    await vscode.commands.executeCommand("acceptSelectedSuggestion");
+  }
+  assert.equal(document.lineAt(0).text, expected);
 }
 
 function problemsOf(name: string): string[] {
