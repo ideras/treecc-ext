@@ -39,6 +39,8 @@ Open a `.tc` file. Suggestions appear as you type, or when you press `Ctrl+Space
 
 Errors and warnings appear in the editor and in the Problems view, without saving the file.
 
+To fold a block, such as `%{` ... `%}` or the body of a case, use the arrow next to its first line.
+
 For nodes, enumerations and operations you can also use:
 
 - **Outline view** or `Ctrl+Shift+O`: list everything in the file

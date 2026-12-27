@@ -131,6 +131,19 @@ test("C++17 fields can own or borrow a node", () => {
   assert.ok(labels(`${text}std::vector<own<`).includes("Expr"));
 });
 
+test("accepting %option suggests the options", () => {
+  const item = suggest("").find(({ label }) => label === "%option")!;
+  assert.ok(item.suggestsMore);
+  assert.deepEqual(labels(item.snippet!).toSorted(), optionNames.toSorted());
+});
+
+test("options for other languages come last", () => {
+  const items = suggest('%option lang = "C++17"\n%option ');
+  assert.equal(items[0].label, "lang");
+  assert.equal(items.at(-1)?.detail, "not available in C++17");
+  assert.equal(items.find(({ label }) => label === "ownership")?.detail, undefined);
+});
+
 test("ownership suggests its modes", () => {
   assert.deepEqual(labels("%option ownership = "), ["unique", "shared"]);
 });

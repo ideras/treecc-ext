@@ -57,7 +57,7 @@
   {
     "label": "%option",
     "description": "Treecc option",
-    "text": "%option ${1:name}"
+    "text": "%option "
   },
   {
     "label": "%{",

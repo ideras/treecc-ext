@@ -1,5 +1,6 @@
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
-import { languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
+import { checkOptionLanguage, languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
+import type { Language } from "../linter/options.ts";
 import type { Context } from "./context.ts";
 import { directiveDocs, optionDocs } from "./documentation.ts";
 import snippets from "./snippets.json" with { type: "json" };
@@ -34,7 +35,7 @@ export function itemsFor(context: Context, spec: Specification, isCurrentCase: (
       ...(includes(context.used, "%operation") ? [{ label: "void", kind: "type", group: 0 } as const] : []),
       ...directiveItems(["%virtual", "%inline", "%split"].filter((flag) => !includes(context.used, flag))),
     ];
-    case "option": return optionNames.map(optionItem);
+    case "option": return optionNames.map((name) => optionItem(name, spec.language));
     case "option-value": return optionValueItems(context.option, context.isQuoted);
     case "type-argument": return typeArgumentItems(spec);
     case "trigger": return triggerItems(spec, context.operation, context.previous, isCurrentCase);
@@ -53,6 +54,7 @@ function declarationItems(): Item[] {
     detail: description,
     documentation: directiveDocs[label.match(/^%(\w+|\{)/)![0]],
     group: 1,
+    suggestsMore: label === "%option",
   }));
 }
 
@@ -107,13 +109,15 @@ function typeArgumentItems(spec: Specification): Item[] {
   ];
 }
 
-function optionItem(name: string): Item {
+function optionItem(name: string, language: Language): Item {
+  const isSupported = checkOptionLanguage(name, language) === undefined;
   return {
     label: name,
     kind: "option",
     snippet: needsValue(name) ? `${name} = ` : name,
+    detail: isSupported ? undefined : `not available in ${language}`,
     documentation: optionDocs[name],
-    group: name === "lang" ? 0 : 1,
+    group: name === "lang" ? 0 : isSupported ? 1 : 2,
     suggestsMore: name === "lang" || name === "ownership",
   };
 }

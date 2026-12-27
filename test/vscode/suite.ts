@@ -33,6 +33,24 @@ const tests: Record<string, () => Promise<void>> = {
     assert.deepEqual(symbols.map(({ name }) => name), ["eval", "eval(Add)", "eval(Sub)"]);
   },
 
+  async "blocks of code can be folded"() {
+    const content = [
+      "%decls %{", "#include <map>", "int a;", "%}",
+      "%{ ", "int b;", "%}",
+      "%{ int c; %}",
+      "%end %decls %{", "int d;", "%}",
+      "%end %{", "int e;", "%}",
+      "%node A %typedef =", "{", "\tint x;", "\tint y;", "}",
+      "eval(A)", "{", "\treturn 1;", "}",
+    ].join("\n");
+    const { uri } = await vscode.workspace.openTextDocument({ language: "treecc", content });
+    const ranges = await execute<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", uri);
+    assert.deepEqual(
+      ranges.map(({ start, end }) => `${start}-${end}`),
+      ["0-3", "4-6", "8-10", "11-13", "15-17", "20-21"],
+    );
+  },
+
   async "definitions and references work across files"() {
     await open("eval.tc");
     const position = new vscode.Position(1, 6);
@@ -55,6 +73,20 @@ const tests: Record<string, () => Promise<void>> = {
     const names = items.toSorted((a, b) => (a.sortText! < b.sortText! ? -1 : 1)).map(({ label }) => label);
     assert.deepEqual(names, ["Expr", "Add", "Sub"]);
     await vscode.commands.executeCommand("undo");
+  },
+
+  async "accepting %option opens the list of options"() {
+    const steps = [
+      { typed: "%option", label: "%option", inserted: "%option " },
+      { typed: "%option ", label: "lang", inserted: "lang = " },
+    ];
+    for (const { typed, label, inserted } of steps) {
+      await insert("eval.tc", 0, `${typed}\n`);
+      const item = await findSuggestion(locate("eval.tc"), typed.length, label);
+      await vscode.commands.executeCommand("undo");
+      assert.equal((item.insertText as vscode.SnippetString).value, inserted);
+      assert.equal(item.command?.command, "editor.action.triggerSuggest");
+    }
   },
 
   async "a byte order mark is an error"() {
@@ -87,6 +119,14 @@ function open(name: string): Thenable<vscode.TextEditor> {
 async function insert(name: string, line: number, text: string): Promise<void> {
   const editor = await open(name);
   await editor.edit((edit) => edit.insert(new vscode.Position(line, 0), text));
+}
+
+async function findSuggestion(uri: vscode.Uri, character: number, label: string): Promise<vscode.CompletionItem> {
+  const position = new vscode.Position(0, character);
+  const { items } = await execute<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
+  const item = items.find((candidate) => candidate.label === label);
+  assert.ok(item, `${label} is not suggested`);
+  return item;
 }
 
 function problemsOf(name: string): string[] {
