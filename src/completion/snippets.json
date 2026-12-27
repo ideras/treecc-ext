@@ -1,0 +1,102 @@
+[
+  {
+    "label": "%node",
+    "description": "Node with fields",
+    "text": "%node ${1:Name} ${2:Parent} = {\n\t${3:int} ${4:value};\n}"
+  },
+  {
+    "label": "%node-empty",
+    "description": "Node without fields of its own",
+    "text": "%node ${1:Name} ${2:Parent}"
+  },
+  {
+    "label": "%node-abstract",
+    "description": "Node that cannot be created directly",
+    "text": "%node ${1:Name} ${2:Parent} %abstract"
+  },
+  {
+    "label": "%node-root",
+    "description": "Base of a node hierarchy",
+    "text": "%node ${1:AstNode} %abstract %typedef"
+  },
+  {
+    "label": "%enum",
+    "description": "Enumerated type",
+    "text": "%enum ${1:Name} = {\n\t${2:First},\n\t${3:Second}\n}"
+  },
+  {
+    "label": "%operation",
+    "description": "Operation that returns nothing, with one case",
+    "text": "%operation void ${1:name}(${2:AstNode} *${3:node})\n\n${1:name}(${4:Node})\n{\n\t$0\n}"
+  },
+  {
+    "label": "%operation-result",
+    "description": "Operation with a return type and its default value",
+    "text": "%operation ${1:int} ${2:name}(${3:AstNode} *${4:node}) = {${5:0}}\n\n${2:name}(${6:Node})\n{\n\treturn ${7:0};\n}"
+  },
+  {
+    "label": "%operation-virtual",
+    "description": "Operation generated as a virtual method",
+    "text": "%operation %virtual ${1:void} ${2:name}(${3:AstNode} *this)\n\n${2:name}(${4:Node})\n{\n\t$0\n}"
+  },
+  {
+    "label": "%operation-multiple",
+    "description": "Operation that selects its case using two parameters",
+    "text": "%operation void ${1:name}([${2:AstNode} *${3:a}], [${4:AstNode} *${5:b}])\n\n${1:name}(${6:Node}, ${7:Node})\n{\n\t$0\n}"
+  },
+  {
+    "label": "%option-cpp",
+    "description": "Generate C++",
+    "text": "%option lang = \"C++\""
+  },
+  {
+    "label": "%option",
+    "description": "Treecc option",
+    "text": "%option ${1:name}"
+  },
+  {
+    "label": "%{",
+    "description": "C++ copied to the source file",
+    "text": "%{\n$0\n%}"
+  },
+  {
+    "label": "%decls",
+    "description": "C++ copied to the header file",
+    "text": "%decls %{\n$0\n%}"
+  },
+  {
+    "label": "%end",
+    "description": "C++ copied to the end of the source file",
+    "text": "%end %{\n$0\n%}"
+  },
+  {
+    "label": "%both",
+    "description": "C++ copied to the header and source files",
+    "text": "%both %{\n$0\n%}"
+  },
+  {
+    "label": "%include",
+    "description": "Include another .tc file",
+    "text": "%include \"${1:file}.tc\""
+  },
+  {
+    "label": "%header",
+    "description": "Name of the generated header",
+    "text": "%header \"${1:ast}.h\""
+  },
+  {
+    "label": "%output",
+    "description": "Name of the generated source file",
+    "text": "%output \"${1:ast}.cpp\""
+  },
+  {
+    "label": "%common",
+    "description": "Shared code goes to the current files",
+    "text": "%common"
+  },
+  {
+    "label": "%outdir",
+    "description": "Output folder",
+    "text": "%outdir \"${1:folder}\""
+  }
+]

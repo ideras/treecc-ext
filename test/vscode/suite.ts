@@ -47,6 +47,16 @@ const tests: Record<string, () => Promise<void>> = {
     assert.match((hover.contents[0] as vscode.MarkdownString).value, /%node Add Expr/);
   },
 
+  async "completion suggests the nodes that an operation accepts"() {
+    await insert("eval.tc", 3, "eval(");
+    const { items } = await execute<vscode.CompletionList>(
+      "vscode.executeCompletionItemProvider", locate("eval.tc"), new vscode.Position(3, 5), "(",
+    );
+    const names = items.toSorted((a, b) => (a.sortText! < b.sortText! ? -1 : 1)).map(({ label }) => label);
+    assert.deepEqual(names, ["Expr", "Add", "Sub"]);
+    await vscode.commands.executeCommand("undo");
+  },
+
   async "a byte order mark is an error"() {
     const uri = locate("mark.tc");
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode("\uFEFF%node A\n"));
