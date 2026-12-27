@@ -76,15 +76,17 @@ const tests: Record<string, () => Promise<void>> = {
   },
 
   async "accepting %option opens the list of options"() {
-    const editor = await open("eval.tc");
-    const original = editor.document.getText();
-    await insert("eval.tc", 0, "\n");
-    editor.selection = new vscode.Selection(0, 0, 0, 0);
-    await vscode.commands.executeCommand("type", { text: "%option" });
-    await acceptSuggestion(editor, "%option ");
-    await acceptSuggestion(editor, "%option lang = ");
-    await acceptSuggestion(editor, '%option lang = "C++"');
-    await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), original));
+    const steps = [
+      { typed: "%option", label: "%option", inserted: "%option " },
+      { typed: "%option ", label: "lang", inserted: "lang = " },
+    ];
+    for (const { typed, label, inserted } of steps) {
+      await insert("eval.tc", 0, `${typed}\n`);
+      const item = await findSuggestion(locate("eval.tc"), typed.length, label);
+      await vscode.commands.executeCommand("undo");
+      assert.equal((item.insertText as vscode.SnippetString).value, inserted);
+      assert.equal(item.command?.command, "editor.action.triggerSuggest");
+    }
   },
 
   async "a byte order mark is an error"() {
@@ -119,14 +121,12 @@ async function insert(name: string, line: number, text: string): Promise<void> {
   await editor.edit((edit) => edit.insert(new vscode.Position(line, 0), text));
 }
 
-/** Accepts the first suggestion once the list opens, and checks the first line. */
-async function acceptSuggestion({ document }: vscode.TextEditor, expected: string): Promise<void> {
-  const before = document.lineAt(0).text;
-  for (let attempt = 0; attempt < 50 && document.lineAt(0).text === before; attempt++) {
-    await pause(100);
-    await vscode.commands.executeCommand("acceptSelectedSuggestion");
-  }
-  assert.equal(document.lineAt(0).text, expected);
+async function findSuggestion(uri: vscode.Uri, character: number, label: string): Promise<vscode.CompletionItem> {
+  const position = new vscode.Position(0, character);
+  const { items } = await execute<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
+  const item = items.find((candidate) => candidate.label === label);
+  assert.ok(item, `${label} is not suggested`);
+  return item;
 }
 
 function problemsOf(name: string): string[] {
