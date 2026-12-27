@@ -33,6 +33,24 @@ const tests: Record<string, () => Promise<void>> = {
     assert.deepEqual(symbols.map(({ name }) => name), ["eval", "eval(Add)", "eval(Sub)"]);
   },
 
+  async "blocks of code can be folded"() {
+    const content = [
+      "%decls %{", "#include <map>", "int a;", "%}",
+      "%{ ", "int b;", "%}",
+      "%{ int c; %}",
+      "%end %decls %{", "int d;", "%}",
+      "%end %{", "int e;", "%}",
+      "%node A %typedef =", "{", "\tint x;", "\tint y;", "}",
+      "eval(A)", "{", "\treturn 1;", "}",
+    ].join("\n");
+    const { uri } = await vscode.workspace.openTextDocument({ language: "treecc", content });
+    const ranges = await execute<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", uri);
+    assert.deepEqual(
+      ranges.map(({ start, end }) => `${start}-${end}`),
+      ["0-3", "4-6", "8-10", "11-13", "15-17", "20-21"],
+    );
+  },
+
   async "definitions and references work across files"() {
     await open("eval.tc");
     const position = new vscode.Position(1, 6);
