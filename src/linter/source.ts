@@ -28,6 +28,7 @@ export class SourceFile {
     return { file: this.path, range: { start: this.position(start), end: this.position(end) } };
   }
 
+  /** Positions ignore the byte order mark, as editors do. */
   private position(offset: number): Position {
     let low = 0;
     let high = this.lineStarts.length - 1;
@@ -36,6 +37,7 @@ export class SourceFile {
       if (this.lineStarts[middle] <= offset) low = middle;
       else high = middle - 1;
     }
-    return { line: low, character: offset - this.lineStarts[low] };
+    const hiddenCharacters = low === 0 && offset > 0 && this.text.startsWith("\uFEFF") ? 1 : 0;
+    return { line: low, character: offset - this.lineStarts[low] - hiddenCharacters };
   }
 }

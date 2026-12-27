@@ -1,0 +1,2 @@
+%option lang = "C++"
+%node Base %typedef

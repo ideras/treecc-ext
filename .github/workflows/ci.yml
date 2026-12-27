@@ -71,3 +71,32 @@ jobs:
         with:
           name: treecc-lint-${{ matrix.name }}
           path: dist/${{ matrix.file }}
+
+  vscode:
+    name: VS Code ${{ matrix.version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        version: [1.101.0, stable]
+    env:
+      VSCODE_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: xvfb-run -a npm run test:vscode
+        if: runner.os == 'Linux'
+      - run: npm run test:vscode
+        if: runner.os != 'Linux'
+      - run: npm run package
+        if: runner.os == 'Linux' && matrix.version == 'stable'
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux' && matrix.version == 'stable'
+        with:
+          name: vscode-extension
+          path: "*.vsix"

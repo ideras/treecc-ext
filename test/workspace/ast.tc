@@ -1,0 +1,5 @@
+%option lang = "C++"
+%node Expr %abstract %typedef
+%node Add Expr
+%node Sub Expr
+%include "eval.tc"

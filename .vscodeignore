@@ -5,3 +5,4 @@
 !language-configuration.json
 !syntaxes/**
 !snippets/**
+!dist/extension.cjs

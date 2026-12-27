@@ -2,19 +2,37 @@
 
 Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate C++.
 
-- **VS Code extension:** syntax highlighting, including the embedded C++, and snippets for the `%` directives.
+- **VS Code extension:** syntax highlighting, including the embedded C++, snippets for the `%` directives, and errors and warnings as you type.
 - **`treecc-lint`:** a command line tool that checks `.tc` files and shows the exact position of each problem.
 
 ## Install
 
+You need VS Code 1.101 or later. You don't need treecc to see the errors.
+
 1. Download the `.vsix` file.
 2. In VS Code, open the Extensions view, choose **Install from VSIX...** in its `...` menu and select the file.
 
-Or run `code --install-extension treecc-0.1.0.vsix`.
+Or run `code --install-extension treecc-0.2.0.vsix`.
 
 ## Use
 
 Open a `.tc` file. Type `%` to see the snippets, for example `%node` or `%operation`. If no list appears, press `Ctrl+Space`.
+
+Errors and warnings appear in the editor and in the Problems view, without saving the file.
+
+### Specifications split across several files
+
+Open the folder that contains all the files. A file named in an `%include` is checked together with the file that includes it.
+
+If your project passes several files to treecc instead, list them in `.vscode/settings.json`, in the same order:
+
+```json
+{
+  "treecc.specifications": [["nodes.tc", "operations.tc"]]
+}
+```
+
+Each inner list is one specification. Paths are relative to the folder open in VS Code.
 
 ## Check files from the command line
 
@@ -44,6 +62,12 @@ node src/cli.ts ast.tc
 ```
 
 `npm run package` creates the `.vsix` file. `npm run build:cli` creates `dist/treecc-lint` for the system you are on. The last line runs the linter without building it.
+
+### Trying the extension
+
+`npm run build` followed by `code --extensionDevelopmentPath="$PWD"` opens a VS Code window with your changes.
+
+`npm run test:vscode` downloads VS Code and tests the extension in it. Set `VSCODE` to the path of an installed VS Code executable to use that one instead.
 
 ### Comparing with treecc
 
