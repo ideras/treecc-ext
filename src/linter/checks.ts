@@ -10,6 +10,14 @@ export function checkOptions(spec: Specification, reporter: Reporter): void {
     const problem = checkOptionLanguage(name, spec.language);
     if (problem) reporter.error("option", location, problem);
   }
+  if (spec.language === "C++17") checkKindType(spec, reporter);
+}
+
+function checkKindType({ nodes, kindType }: Specification, reporter: Reporter): void {
+  const node = nodes.get(kindType);
+  if (!node || node.kind === "value") return;
+  const advice = `rename one of them, for example with %option kind_type = "NodeKind"`;
+  reporter.error("duplicate-name", node.location, `'${kindType}' is also the name of the generated kind type; ${advice}`);
 }
 
 /** In C++17, nodes can only be used through pointers and references. */

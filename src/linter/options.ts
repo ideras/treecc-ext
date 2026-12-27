@@ -15,7 +15,7 @@ const languages: Record<string, Language> = {
 
 export const ownershipModes = ["unique", "shared"];
 
-const onlyCpp17 = new Set(["ownership", "ptr_name"]);
+const onlyCpp17 = new Set(["ownership", "ptr_name", "kind_type"]);
 const notCpp17 = new Set([
   "no_reentrant", "virtual_factory", "abstract_factory", "block_size", "allocator", "no_allocator", "gc_allocator",
 ]);
@@ -38,11 +38,16 @@ const values: Record<string, (value: string) => boolean> = {
   block_size: isNumber,
   lang: (value) => Object.hasOwn(languages, value),
   ownership: (value) => ownershipModes.includes(value),
-  ptr_name: (value) => /^[A-Za-z_]\w*$/.test(value),
+  ptr_name: isName,
+  kind_type: isName,
 };
 
 function isNumber(value: string): boolean {
   return /^[0-9]+$/.test(value);
+}
+
+function isName(value: string): boolean {
+  return /^[A-Za-z_]\w*$/.test(value);
 }
 
 export const optionNames = [...flags, ...Object.keys(values)];

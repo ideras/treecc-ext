@@ -70,6 +70,8 @@ export class Specification {
   language: Language = "C";
   /** Name of the C++17 template for owned nodes. */
   pointerName = "ptr";
+  /** Name of the C++17 type that lists the kinds of nodes. */
+  kindType = "Kind";
   readonly options: OptionUse[] = [];
   hasDeclarations = false;
   readonly nodes = new Map<string, TreeNode>();

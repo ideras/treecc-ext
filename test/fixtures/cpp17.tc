@@ -1,6 +1,7 @@
 %option lang = "C++17"
 %option ownership = shared
 %option ptr_name = own
+%option kind_type = NodeKind
 
 %node Expr %abstract %typedef
 %enum Kind = { Whole, Decimal }

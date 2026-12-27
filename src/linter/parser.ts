@@ -131,6 +131,7 @@ export class Parser {
     }
     this.spec.options.push({ name: name.text, location });
     if (name.text === "ptr_name") this.spec.pointerName = value!;
+    if (name.text === "kind_type") this.spec.kindType = value!;
     if (name.text === "lang") this.changeLanguage(languageOf(value!), location);
   }
 
