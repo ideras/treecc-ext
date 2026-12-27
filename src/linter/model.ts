@@ -9,8 +9,25 @@ export interface Field {
   location: Location;
 }
 
+export interface Reference {
+  kind: "node" | "operation";
+  name: string;
+  isDeclaration: boolean;
+  location: Location;
+}
+
+export interface OutlineItem {
+  kind: "node" | "enum" | "value" | "field" | "operation" | "case";
+  name: string;
+  detail: string;
+  location: Location;
+  fullLocation: Location;
+  children: OutlineItem[];
+}
+
 export interface TreeNode {
   name: string;
+  declaration: string;
   kind: NodeKind;
   isAbstract: boolean;
   isTypedef: boolean;
@@ -30,6 +47,7 @@ export interface Parameter {
 
 export interface Operation {
   name: string;
+  declaration: string;
   returnType: string;
   isVirtual: boolean;
   parameters: Parameter[];
@@ -47,6 +65,8 @@ export class Specification {
   language: Language = "C";
   readonly nodes = new Map<string, TreeNode>();
   readonly operations = new Map<string, Operation>();
+  readonly references: Reference[] = [];
+  readonly outline: OutlineItem[] = [];
 
   /** Finds the node that a field or parameter type refers to. */
   nodeOfType(type: string): TreeNode | undefined {

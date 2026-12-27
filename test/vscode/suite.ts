@@ -28,6 +28,25 @@ const tests: Record<string, () => Promise<void>> = {
     await waitForProblems("several/operations.tc", ["2:5 node type 'Other' is not declared"]);
   },
 
+  async "the outline lists nodes, operations and cases"() {
+    const symbols = await execute<vscode.DocumentSymbol[]>("vscode.executeDocumentSymbolProvider", locate("eval.tc"));
+    assert.deepEqual(symbols.map(({ name }) => name), ["eval", "eval(Add)", "eval(Sub)"]);
+  },
+
+  async "definitions and references work across files"() {
+    await open("eval.tc");
+    const position = new vscode.Position(1, 6);
+    const definitions = await execute<vscode.Location[]>("vscode.executeDefinitionProvider", locate("eval.tc"), position);
+    assert.deepEqual(definitions.map(describeLocation), ["ast.tc:2:6"]);
+    const references = await execute<vscode.Location[]>("vscode.executeReferenceProvider", locate("eval.tc"), position);
+    assert.deepEqual(references.map(describeLocation).sort(), ["ast.tc:2:6", "eval.tc:1:5"]);
+  },
+
+  async "hover describes a node"() {
+    const [hover] = await execute<vscode.Hover[]>("vscode.executeHoverProvider", locate("eval.tc"), new vscode.Position(1, 6));
+    assert.match((hover.contents[0] as vscode.MarkdownString).value, /%node Add Expr/);
+  },
+
   async "a byte order mark is an error"() {
     const uri = locate("mark.tc");
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode("\uFEFF%node A\n"));
@@ -41,6 +60,14 @@ const tests: Record<string, () => Promise<void>> = {
 
 function locate(name: string): vscode.Uri {
   return vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, name);
+}
+
+function execute<Result>(command: string, ...args: unknown[]): Thenable<Result> {
+  return vscode.commands.executeCommand<Result>(command, ...args);
+}
+
+function describeLocation({ uri, range: { start } }: vscode.Location): string {
+  return `${uri.path.split("/").at(-1)}:${start.line}:${start.character}`;
 }
 
 function open(name: string): Thenable<vscode.TextEditor> {

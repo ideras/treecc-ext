@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import * as vscode from "vscode";
 import type { Diagnostic } from "../linter/index.ts";
-import type { Location } from "../linter/source.ts";
+import { convertLocation, convertRange } from "./locations.ts";
 
 export const byteOrderMark = "\uFEFF";
 
@@ -21,12 +21,4 @@ function convert({ severity, code, message, location, related }: Diagnostic): vs
     (note) => new vscode.DiagnosticRelatedInformation(convertLocation(note.location), note.message),
   );
   return diagnostic;
-}
-
-function convertLocation(location: Location): vscode.Location {
-  return new vscode.Location(vscode.Uri.file(resolve(location.file)), convertRange(location));
-}
-
-function convertRange({ range: { start, end } }: Location): vscode.Range {
-  return new vscode.Range(start.line, start.character, end.line, end.character);
 }
