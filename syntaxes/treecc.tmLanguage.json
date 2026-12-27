@@ -105,6 +105,7 @@
         { "include": "#comments" },
         { "include": "#keyword" },
         { "include": "#cpp-block" },
+        { "include": "#template" },
         { "name": "variable.other.member.treecc", "match": "[A-Za-z_]\\w*(?=\\s*[;=])" },
         { "include": "#type" },
         { "include": "#punctuation" }
@@ -147,8 +148,9 @@
       "patterns": [
         { "include": "#comments" },
         { "include": "#keyword" },
+        { "include": "#template" },
         { "include": "#parameters" },
-        { "name": "entity.name.type.class.treecc", "match": "[A-Za-z_]\\w*(?=\\s*::)" },
+        { "name": "entity.name.type.class.treecc", "match": "[A-Za-z_]\\w*(?=\\s*::\\s*[A-Za-z_]\\w*\\s*(\\(|$))" },
         { "name": "entity.name.function.operation.treecc", "match": "(?!void\\b)[A-Za-z_]\\w*(?=\\s*(\\(|$))" },
         { "include": "#type" }
       ]
@@ -158,15 +160,53 @@
       "end": "\\)",
       "patterns": [
         { "include": "#comments" },
-        { "name": "variable.parameter.treecc", "match": "(?<=[\\w*&\\]]\\s|[*&])[A-Za-z_]\\w*(?=\\s*[,)\\]])" },
+        { "include": "#template" },
+        { "name": "variable.parameter.treecc", "match": "(?<=[\\w*&\\]>]\\s|[*&>])[A-Za-z_]\\w*(?=\\s*[,)\\]])" },
+        { "include": "#type" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "template": {
+      "begin": "<",
+      "beginCaptures": { "0": { "name": "punctuation.section.angle-brackets.begin.treecc" } },
+      "end": ">|(?=;)",
+      "endCaptures": { "0": { "name": "punctuation.section.angle-brackets.end.treecc" } },
+      "patterns": [
+        { "include": "#template-operator" },
+        { "include": "#template" },
+        { "include": "#template-group" },
+        { "include": "#template-value" }
+      ]
+    },
+    "template-group": {
+      "begin": "[(\\[]",
+      "end": "[)\\]]|(?=;)",
+      "patterns": [
+        { "include": "#template-operator" },
+        { "include": "#template-group" },
+        { "include": "#template-value" }
+      ]
+    },
+    "template-operator": {
+      "name": "keyword.operator.treecc",
+      "match": "<<|<=|>=|->"
+    },
+    "template-value": {
+      "patterns": [
+        { "include": "#comments" },
+        { "name": "string.quoted.double.treecc", "match": "\"(?:[^\"\\\\]|\\\\.)*(\"|$)" },
+        { "name": "constant.numeric.treecc", "match": "\\b\\d[\\w.']*" },
+        { "name": "string.quoted.single.treecc", "match": "'(?:[^'\\\\]|\\\\.)*('|$)" },
         { "include": "#type" },
         { "include": "#punctuation" }
       ]
     },
     "type": {
       "patterns": [
-        { "name": "storage.modifier.treecc", "match": "\\bconst\\b" },
-        { "name": "storage.type.built-in.treecc", "match": "\\b(void|bool|char|short|int|long|float|double|signed|unsigned)\\b" },
+        { "name": "storage.modifier.treecc", "match": "\\b(const|mutable|volatile)\\b" },
+        { "name": "storage.type.built-in.treecc", "match": "\\b(void|bool|char|char16_t|char32_t|wchar_t|short|int|long|float|double|signed|unsigned|auto)\\b" },
+        { "name": "entity.name.scope-resolution.treecc", "match": "[A-Za-z_]\\w*(?=\\s*::)" },
+        { "name": "punctuation.separator.scope-resolution.treecc", "match": "::" },
         { "name": "entity.name.type.treecc", "match": "[A-Za-z_]\\w*" },
         { "name": "keyword.operator.pointer.treecc", "match": "[*&]" }
       ]

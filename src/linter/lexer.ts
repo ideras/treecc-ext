@@ -17,8 +17,9 @@ export type TokenKind =
   | "section"
   | "rest"
   | "unknown"
+  | "cpp"
   | "eof"
-  | "(" | ")" | "{" | "}" | "[" | "]" | "," | "=" | "*" | "&" | ";" | "::";
+  | "(" | ")" | "{" | "}" | "[" | "]" | "," | "=" | "*" | "&" | ";" | "::" | "<" | ">";
 
 export interface Token {
   kind: TokenKind;
@@ -28,10 +29,14 @@ export interface Token {
 }
 
 const maxNameLength = 1023;
+const maxLiteralLength = 1023;
+const maxRawDelimiter = 16;
 const punctuation = new Set("(){}[],=*&;");
 
 export class Lexer {
   token: Token = { kind: "eof", text: "", start: 0, end: 0 };
+  /** Whether code blocks can have raw strings and digit separators, as in C++17. */
+  readsCpp17 = false;
   private previousEnd = 0;
   private offset = 0;
   private readonly source: SourceFile;
@@ -44,10 +49,13 @@ export class Lexer {
     this.reporter = reporter;
   }
 
-  /** Reads the next token. An opening brace starts a code block unless `fields` is set. */
-  next(fields = false): Token {
+  /**
+   * Reads the next token. An opening brace starts a code block unless `fields` is set.
+   * Numbers, strings and operators are C++ tokens if `inCppType` is set.
+   */
+  next(fields = false, inCppType = false): Token {
     this.previousEnd = this.token.end;
-    this.token = this.read(fields);
+    this.token = this.read(fields, inCppType);
     return this.token;
   }
 
@@ -71,10 +79,10 @@ export class Lexer {
     return isSameLine || end === 0 ? this.locate() : this.source.locate(end - 1, end);
   }
 
-  private read(fields: boolean): Token {
+  private read(fields: boolean, inCppType: boolean): Token {
     while (this.offset < this.text.length) {
       if (this.skipSpace()) continue;
-      const token = this.readToken(fields);
+      const token = (inCppType && this.readCppToken(fields)) || this.readToken(fields);
       if (token) return token;
     }
     return this.make("eof", this.offset);
@@ -101,6 +109,29 @@ export class Lexer {
     this.offset += this.text.codePointAt(start)! > 0xffff ? 2 : 1;
     if (punctuation.has(char)) return this.make(char as TokenKind, start);
     this.invalidCharacter(start);
+  }
+
+  private readCppToken(fields: boolean): Token | undefined {
+    const start = this.offset;
+    const char = this.text[start];
+    if (this.match(/\d[\w.']*/y)) return this.makeCpp(start);
+    if (char === '"' || char === "'") {
+      this.skipCodeString(char, "line");
+      return this.makeCpp(start);
+    }
+    if (this.match(/::/y)) return this.make("::", start);
+    if (char === "%" && this.match(fields ? /%(?=[{%])/y : /%(?=[{%A-Za-z_])/y)) {
+      this.offset = start;
+      return undefined;
+    }
+    if (this.match(/<<|<=|>=|->/y)) return this.makeCpp(start);
+    if (this.match(/[<>]/y)) return this.make(char as TokenKind, start);
+    return this.match(/[-+/%|^~!?:.]/y) ? this.makeCpp(start) : undefined;
+  }
+
+  private makeCpp(start: number): Token {
+    if (this.offset - start > maxLiteralLength) this.error(start, this.offset, "C++ literal is too long");
+    return this.make("cpp", start);
   }
 
   private readDirective(): Token | undefined {
@@ -143,7 +174,7 @@ export class Lexer {
   private readCode(): Token {
     const start = this.offset++;
     for (let depth = 1; depth > 0; ) {
-      this.match(/[^{}"'/]+/y);
+      this.skipPlainCode();
       const char = this.text[this.offset];
       if (char === undefined) {
         this.error(start, start + 1, "end of file inside literal code block");
@@ -161,7 +192,31 @@ export class Lexer {
     return this.make("code", start);
   }
 
-  private skipCodeString(quote: string): boolean {
+  private skipPlainCode(): void {
+    if (!this.readsCpp17) {
+      this.match(/[^{}"'/]+/y);
+      return;
+    }
+    do this.match(/(?:[^\w{}"'/]|\d[\w']*|(?!(?:u8|[LuU])?R")[A-Za-z_]\w*)+/y);
+    while (this.match(/(?:u8|[LuU])?R"/y) && this.skipRawString());
+  }
+
+  private skipRawString(): boolean {
+    const start = this.offset - 1;
+    const delimiter = this.match(/[^("\r\n]+/y) ?? "";
+    if (delimiter.length > maxRawDelimiter) this.error(start, this.offset, "raw string delimiter is too long");
+    if (this.match(/"/y)) return true;
+    if (!this.match(/\(/y)) {
+      this.error(start, this.offset, "end of line inside string");
+      return true;
+    }
+    const end = this.text.indexOf(`)${delimiter}"`, this.offset);
+    this.offset = end < 0 ? this.text.length : end + delimiter.length + 2;
+    if (end < 0) this.error(start, start + 1, "end of file inside string");
+    return end >= 0;
+  }
+
+  private skipCodeString(quote: string, unit?: "line"): boolean {
     const start = this.offset++;
     this.match(quote === '"' ? /(?:[^"\\\r\n]|\\[^\r\n])*/y : /(?:[^'\\\r\n]|\\[^\r\n])*/y);
     if (this.text[this.offset] === quote) {
@@ -169,7 +224,7 @@ export class Lexer {
       return true;
     }
     this.match(/\\/y);
-    this.unfinishedString(start);
+    this.unfinishedString(start, unit);
     return false;
   }
 
@@ -183,8 +238,8 @@ export class Lexer {
     this.offset = end < 0 ? this.text.length : end + 2;
   }
 
-  private unfinishedString(start: number): void {
-    const place = this.offset >= this.text.length ? "file" : "line";
+  private unfinishedString(start: number, unit?: "line"): void {
+    const place = unit ?? (this.offset >= this.text.length ? "file" : "line");
     this.error(start, this.offset, `end of ${place} inside string`);
   }
 

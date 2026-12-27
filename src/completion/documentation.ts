@@ -10,7 +10,7 @@ export const directiveDocs: Record<string, string> = {
   "%inline": "Generates all the cases inside the operation's function. It cannot be used with `%virtual`.",
   "%nocreate": "Leaves this field out of the node's constructor. It can have a default value: `= {value}`.",
   "%node": "Declares a node. It can inherit from another node and have fields.",
-  "%operation": "Declares an operation. Parameters in `[ ]` select the case; without them, the first parameter does. An operation that returns a value needs a default: `= {value}`, unless it is `%virtual`.",
+  "%operation": "Declares an operation. Parameters in `[ ]` select the case; without them, the first parameter does. An operation that returns a value needs a default: `= {value}`, unless it is `%virtual` or the language is C++17.",
   "%option": "Changes how treecc generates the code.",
   "%outdir": "Changes the output folder. Only Java uses it.",
   "%output": "Changes the source file that receives the code that follows.",
@@ -22,7 +22,9 @@ export const directiveDocs: Record<string, string> = {
 };
 
 export const optionDocs: Record<string, string> = {
-  lang: "Output language. The default is C.",
+  lang: "Output language. The default is C. `C++17` must be selected before the first node, enum or operation.",
+  ownership: "Chooses what `ptr<T>` means: `std::unique_ptr` for `unique` or `std::shared_ptr` for `shared`. Only for C++17. The default is `unique`.",
+  ptr_name: "Name to use instead of `ptr`. Only for C++17.",
   track_lines: "Saves the file name and line number in each node. (default)",
   no_track_lines: "Doesn't save the file name and line number in each node.",
   reentrant: "Keeps the state in an object instead of global variables.",

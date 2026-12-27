@@ -1,0 +1,2 @@
+cpp17-raw-string.tc:5:1: error: end of file inside literal code block
+cpp17-raw-string.tc:6:10: error: end of file inside string

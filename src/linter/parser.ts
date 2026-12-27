@@ -1,7 +1,9 @@
+import { checkNodeByValue } from "./checks.ts";
+import { parseCppDeclaration } from "./cpp-declaration.ts";
 import type { Reporter } from "./diagnostics.ts";
 import { Lexer, type Token, type TokenKind } from "./lexer.ts";
 import { inheritsFrom, type Case, type Field, type Operation, type OutlineItem, type Parameter, type Reference, type Specification, type TreeNode } from "./model.ts";
-import { checkOption, languageOf } from "./options.ts";
+import { checkOption, languageOf, type Language } from "./options.ts";
 import { SourceFile, type Location } from "./source.ts";
 
 export type ReadFile = (path: string) => string | undefined;
@@ -51,6 +53,8 @@ export class Parser {
   }
 
   private parseDeclaration(): void {
+    this.lexer.readsCpp17 = this.isCpp17;
+    if (this.at("%node", "%enum", "%operation")) this.spec.hasDeclarations = true;
     switch (this.token.kind) {
       case "identifier": return this.parseCases();
       case "%node": return this.parseNode();
@@ -120,8 +124,21 @@ export class Parser {
       else this.syntaxError("identifier or string expected");
     }
     const problem = checkOption(name.text, value);
-    if (problem) this.reporter.error("option", this.lexer.locate(name), problem);
-    else if (name.text === "lang") this.spec.language = languageOf(value!);
+    const location = this.lexer.locate(name);
+    if (problem) {
+      this.reporter.error("option", location, problem);
+      return;
+    }
+    this.spec.options.push({ name: name.text, location });
+    if (name.text === "ptr_name") this.spec.pointerName = value!;
+    if (name.text === "lang") this.changeLanguage(languageOf(value!), location);
+  }
+
+  private changeLanguage(language: Language, location: Location): void {
+    const changesParsing = this.isCpp17 !== (language === "C++17");
+    if (changesParsing && this.spec.hasDeclarations) {
+      this.reporter.error("option", location, "the language must be selected before the first node, enum or operation");
+    } else this.spec.language = language;
   }
 
   private parseEnum(): void {
@@ -194,7 +211,7 @@ export class Parser {
 
   private parseField(node: TreeNode): void {
     const isNocreate = this.skip("%nocreate");
-    const { type, name } = this.parseTypeAndName();
+    const { type, name } = this.parseTypeAndName("field");
     if (!type || !name) {
       this.syntaxError(type ? "field name expected" : "field declaration expected");
       while (!this.at(";", "}", "identifier", "eof")) this.advance();
@@ -215,7 +232,14 @@ export class Parser {
     return undefined;
   }
 
-  private parseTypeAndName(): TypeAndName {
+  private parseTypeAndName(kind: "field" | "parameter" | "operation"): TypeAndName {
+    if (!this.isCpp17) return this.parseSimpleType();
+    const { type, name, words } = parseCppDeclaration(this.lexer, this.reporter, kind);
+    for (const word of words) this.addReference("node", word);
+    return { type, name };
+  }
+
+  private parseSimpleType(): TypeAndName {
     if (!this.at("identifier")) {
       this.syntaxError("type name expected");
       return {};
@@ -274,7 +298,9 @@ export class Parser {
   }
 
   private parseOperationHeader(isVirtual: boolean): OperationHeader | undefined {
-    const { type: returnType, name: first } = this.parseTypeAndName();
+    const start = this.token;
+    const { type: returnType, name: first } = this.parseTypeAndName("operation");
+    if (returnType && this.isCpp17) this.checkByValue(returnType, start);
     if (!returnType || !first) {
       this.syntaxError(returnType ? "operation name expected" : "operation return type expected");
       return undefined;
@@ -297,7 +323,7 @@ export class Parser {
 
   private parseOperationDefault({ returnType, name }: OperationHeader, isVirtual: boolean): void {
     if (this.at("=")) this.parseDefaultValue("default value expected");
-    else if (!isVirtual && returnType !== "void") {
+    else if (!isVirtual && !this.isCpp17 && returnType !== "void") {
       this.reporter.error("operation", this.lexer.locate(name), "default value required");
     }
   }
@@ -306,22 +332,27 @@ export class Parser {
     const list: Parameter[] = [];
     let triggerCount = 0;
     if (!this.expect("(", "'(' expected")) return { list, triggerCount };
-    while (this.at("identifier", "[")) {
+    while (this.atParameter()) {
       const parameter = this.parseParameter();
       if (parameter.isTrigger) triggerCount++;
       if (parameter.type !== "" && parameter.type !== "void") list.push(parameter);
       if (!this.skip(",")) break;
-      if (!this.at("identifier", "[")) this.syntaxError("parameter declaration expected");
+      if (!this.atParameter()) this.syntaxError("parameter declaration expected");
     }
     this.expect(")", "')' expected");
     return { list, triggerCount };
   }
 
+  private atParameter(): boolean {
+    return this.at("identifier", "[") || (this.isCpp17 && this.at("::"));
+  }
+
   private parseParameter(): Parameter {
     const isTrigger = this.skip("[");
     const start = this.token;
-    const { type = "", name } = this.parseTypeAndName();
+    const { type = "", name } = this.parseTypeAndName("parameter");
     if (isTrigger) this.expect("]", "']' expected");
+    if (type && this.isCpp17) this.checkByValue(type, start);
     if (!type) this.syntaxError("parameter declaration expected");
     else if (isTrigger && type !== "void") this.checkTriggerType(type, this.lexer.locate(start));
     return { type, name: name?.text, isTrigger };
@@ -516,6 +547,14 @@ export class Parser {
     const item: OutlineItem = { kind, name: name.text, detail, location, fullLocation: location, children: [] };
     list.push(item);
     return item;
+  }
+
+  private checkByValue(type: string, start: Token): void {
+    checkNodeByValue(type, this.lexer.locate(start), this.spec, this.reporter);
+  }
+
+  private get isCpp17(): boolean {
+    return this.spec.language === "C++17";
   }
 
   private get token(): Token {

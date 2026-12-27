@@ -1,6 +1,6 @@
 # Treecc tools
 
-Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate C++.
+Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate C++, including C++17.
 
 - **VS Code extension:** syntax highlighting, including the embedded C++, completion, errors and warnings as you type, and navigation between nodes and operations.
 - **`treecc-lint`:** a command line tool that checks `.tc` files and shows the exact position of each problem.
@@ -32,9 +32,9 @@ Put `treecc-lint` in a folder of your `PATH`. If macOS blocks it, run `xattr -d 
 Open a `.tc` file. Suggestions appear as you type, or when you press `Ctrl+Space`:
 
 - `%` at the start of a line: directives and templates, such as `%node` or `%operation-virtual`
-- After `%option`: option names, and the languages for `lang`
+- After `%option`: option names, and the values for `lang` and `ownership`
 - After the name in `%node`: the nodes it can inherit from
-- In fields and parameters: node and enumeration types
+- In fields and parameters: node and enumeration types. In C++17, nodes appear as `ptr<expression>` and `expression *`, and by name inside `<` `>`
 - Inside `eval(`: the nodes that `eval` accepts, with the missing ones first
 
 Errors and warnings appear in the editor and in the Problems view, without saving the file.
@@ -61,6 +61,16 @@ If your project passes several files to treecc instead, list them in `.vscode/se
 ```
 
 Each inner list is one specification. Paths are relative to the folder open in VS Code.
+
+### C++17
+
+Select the language at the start of the file, before the first node, enumeration or operation:
+
+```
+%option lang = "C++17"
+```
+
+The language decides which types and options are valid. If it is only selected on the command line, with `-O lang=C++17`, the extension and `treecc-lint` don't know about it and report errors.
 
 ## Check files from the command line
 
@@ -99,7 +109,7 @@ node src/cli.ts ast.tc
 
 ### Comparing with treecc
 
-The linter has its own parser, so the tests compare its errors with the real treecc if it is installed. These variables change what they compare:
+The linter has its own parser, so the tests compare its errors with the real treecc if it is installed. It must be a version that supports C++17. These variables change what they compare:
 
 | Variable | Meaning |
 |---|---|

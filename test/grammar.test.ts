@@ -57,3 +57,30 @@ test("unfinished C++ stays inside its section", () => {
 test("%% makes the rest of the file C++", () => {
   assertScope("%node A %typedef\n%%\nint main() { return 0; }", "main", cpp);
 });
+
+test("C++17 types", () => {
+  const source = [
+    "%node Call Expr = {",
+    "  std::map<std::string, std::vector<ptr<Expr>>> args;",
+    "  std::array<int, 1 << 3> sizes;",
+    "  std::function<int(int, Expr *)> combine;",
+    "  mutable int cache;",
+    "}",
+    "%operation std::function<int(int)> Tools::make([Expr *e], const std::map<int, int> &env, ptr<Expr> owned)",
+    "make(Call) { return x; }",
+    "%node Next Expr",
+  ].join("\n");
+  for (const name of ["args", "sizes", "combine", "cache"]) assertScope(source, name, "variable.other.member.treecc");
+  for (const name of ["e", "env", "owned"]) assertScope(source, name, "variable.parameter.treecc");
+  assertScope(source, "ptr", "entity.name.type.treecc");
+  assertScope(source, "mutable", "storage.modifier.treecc");
+  assertScope(source, "Tools", "entity.name.type.class.treecc");
+  assertScope(source, "make", operation);
+  assertScope(source, "return", cpp);
+  assertScope(source, "Next", "entity.name.type.node.treecc");
+});
+
+test("raw strings can contain braces", () => {
+  const source = 'run(A)\n{\n  return R"(\n}\n)";\n}\n%node B A';
+  assertScope(source, "%node", directive);
+});

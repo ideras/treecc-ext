@@ -9,6 +9,11 @@ export interface Field {
   location: Location;
 }
 
+export interface OptionUse {
+  name: string;
+  location: Location;
+}
+
 export interface Reference {
   kind: "node" | "operation";
   name: string;
@@ -63,6 +68,10 @@ export interface Case {
 
 export class Specification {
   language: Language = "C";
+  /** Name of the C++17 template for owned nodes. */
+  pointerName = "ptr";
+  readonly options: OptionUse[] = [];
+  hasDeclarations = false;
   readonly nodes = new Map<string, TreeNode>();
   readonly operations = new Map<string, Operation>();
   readonly references: Reference[] = [];

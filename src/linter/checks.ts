@@ -1,6 +1,25 @@
 import type { Reporter } from "./diagnostics.ts";
 import { checkMultipleDispatch } from "./dispatch.ts";
+import { unqualifiedWords } from "./cpp-declaration.ts";
 import { descendants, type Operation, type Specification, type TreeNode } from "./model.ts";
+import { checkOptionLanguage } from "./options.ts";
+import type { Location } from "./source.ts";
+
+export function checkOptions(spec: Specification, reporter: Reporter): void {
+  for (const { name, location } of spec.options) {
+    const problem = checkOptionLanguage(name, spec.language);
+    if (problem) reporter.error("option", location, problem);
+  }
+}
+
+/** In C++17, nodes can only be used through pointers and references. */
+export function checkNodeByValue(type: string, location: Location, spec: Specification, reporter: Reporter): void {
+  const [name, ...others] = unqualifiedWords(type);
+  const node = others.length === 0 ? spec.nodes.get(name) : undefined;
+  if (!node || node.kind === "enum" || node.kind === "value") return;
+  const uses = `use '${spec.pointerName}<${name}>' or '${name} *'`;
+  reporter.error("type", location, `node type '${name}' cannot be used by value; ${uses}`);
+}
 
 export function checkNodes(spec: Specification, reporter: Reporter): void {
   for (const node of spec.nodes.values()) {
@@ -11,6 +30,9 @@ export function checkNodes(spec: Specification, reporter: Reporter): void {
     }
     checkParent(node, reporter);
     if (spec.usesPointers) checkFieldTypes(node, spec, reporter);
+    if (spec.language === "C++17") {
+      for (const { type, location } of node.fields) checkNodeByValue(type, location, spec, reporter);
+    }
   }
 }
 

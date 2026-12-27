@@ -6,6 +6,7 @@ import type { SourceFile } from "./source.ts";
 export function listIncludes(source: SourceFile): string[] {
   const names: string[] = [];
   const lexer = new Lexer(source, new Reporter());
+  lexer.readsCpp17 = true;
   for (let { kind } = lexer.next(); kind !== "eof"; { kind } = lexer.next()) {
     if (kind !== "%include") continue;
     if (lexer.next().kind === "%readonly") lexer.next();

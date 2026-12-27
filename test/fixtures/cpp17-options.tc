@@ -1,0 +1,8 @@
+%option virtual_factory
+%option lang = "C++17"
+%option ownership = arena
+%option ownership = weak
+%option ptr_name = "not a name"
+%option no_reentrant
+%node Expr %typedef
+%option lang = "C++"
