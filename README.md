@@ -9,10 +9,23 @@ Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate
 
 You need VS Code 1.101 or later. You don't need treecc to see the errors.
 
-1. Download the `.vsix` file.
+1. Download the `.vsix` file from the [latest release](https://github.com/ideras/treecc-ext/releases/latest).
 2. In VS Code, open the Extensions view, choose **Install from VSIX...** in its `...` menu and select the file.
 
-Or run `code --install-extension treecc-0.4.0.vsix`.
+Or run `code --install-extension` followed by the name of the file.
+
+### Command line tool
+
+The extension doesn't need `treecc-lint`. To use it in a terminal, download the file for your system from the same page and extract it:
+
+| System | File |
+|---|---|
+| Linux | `treecc-lint-linux-x64.tar.gz` |
+| Windows | `treecc-lint-windows-x64.zip` |
+| macOS, Apple silicon | `treecc-lint-macos-arm64.tar.gz` |
+| macOS, Intel | `treecc-lint-macos-x64.tar.gz` |
+
+Put `treecc-lint` in a folder of your `PATH`. If macOS blocks it, run `xattr -d com.apple.quarantine treecc-lint` once.
 
 ## Use
 
@@ -98,6 +111,19 @@ The linter has its own parser, so the tests compare its errors with the real tre
 There are two deliberate differences: files that include themselves and nodes that inherit from themselves are errors here, while treecc crashes, hangs or accepts them.
 
 After changing a message, run `UPDATE_FIXTURES=1 npm test` and review the changes in `test/fixtures`.
+
+### Publishing a release
+
+1. In a pull request, run `npm version 1.1.0 --no-git-tag-version` with the new version, and merge it.
+2. Tag `main` with the same version:
+
+   ```sh
+   git switch main && git pull
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+
+GitHub runs all the checks and then publishes the `.vsix` and `treecc-lint` for each system. If a check fails because no macOS machine was available, choose **Re-run failed jobs** on the run's page.
 
 ## License
 
