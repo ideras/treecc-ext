@@ -1,4 +1,6 @@
-export type Language = "C" | "C++" | "Java" | "C#" | "Ruby" | "PHP" | "Python";
+export const languageNames = ["C++", "C", "Java", "C#", "Ruby", "PHP", "Python"] as const;
+
+export type Language = (typeof languageNames)[number];
 
 const languages: Record<string, Language> = {
   c: "C", C: "C",
@@ -31,6 +33,12 @@ const values: Record<string, (value: string) => boolean> = {
 
 function isNumber(value: string): boolean {
   return /^[0-9]+$/.test(value);
+}
+
+export const optionNames = [...flags, ...Object.keys(values)];
+
+export function needsValue(option: string): boolean {
+  return Object.hasOwn(values, option);
 }
 
 export function languageOf(value: string): Language {

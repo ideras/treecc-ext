@@ -1,8 +1,8 @@
 {
   "name": "treecc",
   "displayName": "Treecc",
-  "description": "Highlighting, snippets, error checking and navigation for Treecc .tc files",
-  "version": "0.3.0",
+  "description": "Highlighting, completion, error checking and navigation for Treecc .tc files",
+  "version": "0.4.0",
   "publisher": "ideras",
   "license": "GPL-2.0-or-later",
   "repository": {
@@ -40,12 +40,6 @@
         "embeddedLanguages": {
           "meta.embedded.block.cpp": "cpp"
         }
-      }
-    ],
-    "snippets": [
-      {
-        "language": "treecc",
-        "path": "./snippets/treecc.json"
       }
     ],
     "configuration": {
