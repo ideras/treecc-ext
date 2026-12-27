@@ -1,8 +1,8 @@
 {
   "name": "treecc",
   "displayName": "Treecc",
-  "description": "Highlighting, snippets and error checking for Treecc .tc files",
-  "version": "0.2.0",
+  "description": "Highlighting, snippets, error checking and navigation for Treecc .tc files",
+  "version": "0.3.0",
   "publisher": "ideras",
   "license": "GPL-2.0-or-later",
   "repository": {

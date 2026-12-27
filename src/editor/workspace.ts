@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as vscode from "vscode";
-import { lint } from "../linter/index.ts";
+import { lint, parse } from "../linter/index.ts";
+import type { Specification } from "../linter/model.ts";
 import { byteOrderMark, groupByFile } from "./diagnostics.ts";
 import { IncludeGraph } from "./specifications.ts";
 
@@ -37,9 +38,18 @@ export class Workspace implements vscode.Disposable {
     this.schedule(0);
   }
 
+  /** Reads the specifications that a document belongs to, with its unsaved changes. */
+  parse(document: vscode.TextDocument): Specification[] {
+    return this.specificationsOf(document).map((roots) => parse(roots, readFile));
+  }
+
   dispose(): void {
     clearTimeout(this.timer);
     vscode.Disposable.from(...this.subscriptions).dispose();
+  }
+
+  private specificationsOf({ uri }: vscode.TextDocument): string[][] {
+    return this.graph.specificationsOf(uri.fsPath, configuredSpecifications(uri));
   }
 
   private reload({ fsPath }: vscode.Uri): void {
@@ -70,9 +80,7 @@ export class Workspace implements vscode.Disposable {
   }
 
   private check(): void {
-    const specifications = vscode.workspace.textDocuments.filter(isTreecc).flatMap((document) =>
-      this.graph.specificationsOf(document.uri.fsPath, configuredSpecifications(document.uri)),
-    );
+    const specifications = vscode.workspace.textDocuments.filter(isTreecc).flatMap((document) => this.specificationsOf(document));
     const unique = new Map(specifications.map((roots) => [roots.join("\n"), roots]));
     const files = groupByFile([...unique.values()].flatMap((roots) => lint(roots, readFile)));
     this.collection.clear();

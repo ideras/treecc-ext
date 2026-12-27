@@ -55,6 +55,15 @@ export class Lexer {
     return this.source.locate(token.start, token.end);
   }
 
+  /** Everything from a token to the last one consumed. */
+  locateFrom(start: Token): Location {
+    return this.source.locate(start.start, this.previousEnd);
+  }
+
+  textFrom(start: Token): string {
+    return this.text.slice(start.start, this.previousEnd);
+  }
+
   /** Where something missing should have been: after the previous token if this one is on another line. */
   locateMissing(): Location {
     const end = this.previousEnd;

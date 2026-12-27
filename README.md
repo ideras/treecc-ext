@@ -2,7 +2,7 @@
 
 Support for [Treecc](https://github.com/ideras/treecc) `.tc` files that generate C++.
 
-- **VS Code extension:** syntax highlighting, including the embedded C++, snippets for the `%` directives, and errors and warnings as you type.
+- **VS Code extension:** syntax highlighting, including the embedded C++, snippets for the `%` directives, errors and warnings as you type, and navigation between nodes and operations.
 - **`treecc-lint`:** a command line tool that checks `.tc` files and shows the exact position of each problem.
 
 ## Install
@@ -12,13 +12,22 @@ You need VS Code 1.101 or later. You don't need treecc to see the errors.
 1. Download the `.vsix` file.
 2. In VS Code, open the Extensions view, choose **Install from VSIX...** in its `...` menu and select the file.
 
-Or run `code --install-extension treecc-0.2.0.vsix`.
+Or run `code --install-extension treecc-0.3.0.vsix`.
 
 ## Use
 
 Open a `.tc` file. Type `%` to see the snippets, for example `%node` or `%operation`. If no list appears, press `Ctrl+Space`.
 
 Errors and warnings appear in the editor and in the Problems view, without saving the file.
+
+For nodes, enumerations and operations you can also use:
+
+- **Outline view** or `Ctrl+Shift+O`: list everything in the file
+- `F12`: go to the definition
+- `Shift+F12`: find all references
+- Mouse over a name: see its fields, including inherited ones, or its cases
+
+These work across files, but not on names inside C++ code.
 
 ### Specifications split across several files
 

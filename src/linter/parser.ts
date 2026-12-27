@@ -1,6 +1,6 @@
 import type { Reporter } from "./diagnostics.ts";
 import { Lexer, type Token, type TokenKind } from "./lexer.ts";
-import { inheritsFrom, type Case, type Field, type Operation, type Parameter, type Specification, type TreeNode } from "./model.ts";
+import { inheritsFrom, type Case, type Field, type Operation, type OutlineItem, type Parameter, type Reference, type Specification, type TreeNode } from "./model.ts";
 import { checkOption, languageOf } from "./options.ts";
 import { SourceFile, type Location } from "./source.ts";
 
@@ -125,10 +125,17 @@ export class Parser {
   }
 
   private parseEnum(): void {
-    this.advance();
+    const start = this.take();
     const name = this.token;
     if (!this.expect("identifier", "enumerated type name expected")) return;
-    this.declareNode(name, undefined, { kind: "enum", isAbstract: true, isTypedef: true });
+    const details = { kind: "enum", isAbstract: true, isTypedef: true, declaration: this.lexer.textFrom(start) } as const;
+    this.declareNode(name, undefined, details);
+    const item = this.addToOutline("enum", name);
+    this.parseEnumBody(name);
+    item.fullLocation = this.lexer.locateFrom(start);
+  }
+
+  private parseEnumBody(name: Token): void {
     if (!this.at("=")) return this.syntaxError("'=' expected");
     this.advance(true);
     if (!this.expect("{", "'{' expected")) return;
@@ -140,7 +147,9 @@ export class Parser {
 
   private parseEnumValues(parent: Token): void {
     while (this.at("identifier")) {
-      this.declareNode(this.take(), parent, { kind: "value", isAbstract: false, isTypedef: false });
+      const name = this.take();
+      this.declareNode(name, parent, { kind: "value", isAbstract: false, isTypedef: false, declaration: name.text });
+      this.addToOutline("value", name, "", this.spec.outline.at(-1)!.children);
       if (this.skip(",")) continue;
       if (!this.at("identifier")) return;
       this.syntaxError("',' expected");
@@ -148,7 +157,7 @@ export class Parser {
   }
 
   private parseNode(): void {
-    this.advance();
+    const start = this.take();
     const name = this.token;
     if (!this.expect("identifier", "identifier expected")) return;
     const parent = this.at("identifier") ? this.take() : undefined;
@@ -158,7 +167,15 @@ export class Parser {
       kind: "node",
       isAbstract: flags.has("%abstract"),
       isTypedef: flags.has("%typedef"),
+      declaration: this.lexer.textFrom(start),
     });
+    if (parent) this.addReference("node", parent);
+    const item = this.addToOutline("node", name, parent?.text);
+    this.parseNodeBody(node);
+    item.fullLocation = this.lexer.locateFrom(start);
+  }
+
+  private parseNodeBody(node: TreeNode): void {
     if (!this.at("=")) return;
     this.advance(true);
     if (this.expect("{", "field definition block expected")) this.parseFields(node);
@@ -187,6 +204,7 @@ export class Parser {
     if (value && !isNocreate) {
       this.reporter.error("syntax", this.lexer.locate(value), "default values can only be specified for '%nocreate' fields");
     }
+    this.addToOutline("field", name, type, this.spec.outline.at(-1)!.children);
     this.declareField(node, { name: name.text, type, location: this.lexer.locate(name) });
   }
 
@@ -205,6 +223,7 @@ export class Parser {
     const words = [this.take()];
     while (this.at("identifier")) words.push(this.take());
     let name = words.length > 1 && !typeSuffixes.has(this.token.kind) ? words.pop() : undefined;
+    for (const word of words) this.addReference("node", word);
     const type = words.map(({ text }) => text).join(" ") + this.parseTypeSuffixes();
     if (!name && this.at("identifier")) name = this.take();
     return { type, name };
@@ -221,17 +240,21 @@ export class Parser {
   }
 
   private parseOperation(): void {
-    this.advance();
+    const start = this.take();
     const isVirtual = this.parseOperationFlags();
     const header = this.parseOperationHeader(isVirtual);
     if (!header) return;
     const location = this.lexer.locate(header.name);
     const parameters = this.parseParameters();
+    const declaration = this.lexer.textFrom(start);
     const triggerCount = this.chooseTriggers(parameters, location);
     this.parseOperationDefault(header, isVirtual);
     this.skip(";");
+    this.addReference("operation", header.name, true);
+    this.addToOutline("operation", header.name, header.returnType).fullLocation = this.lexer.locateFrom(start);
     this.declareOperation({
       name: header.name.text,
+      declaration,
       returnType: header.returnType,
       isVirtual: isVirtual && this.checkVirtual(parameters.list, triggerCount, location),
       parameters: parameters.list,
@@ -343,7 +366,9 @@ export class Parser {
   }
 
   private parseCases(): void {
+    let start = this.token;
     while (this.at("identifier")) {
+      start = this.token;
       this.parseCase();
       if (this.at("identifier")) {
         this.syntaxError("',' expected");
@@ -353,6 +378,7 @@ export class Parser {
       if (!this.at("identifier")) this.syntaxError("identifier expected");
     }
     this.expect("code", "code block expected");
+    this.spec.outline.at(-1)!.fullLocation = this.lexer.locateFrom(start);
   }
 
   private parseCase(): void {
@@ -360,7 +386,11 @@ export class Parser {
     const location = this.lexer.locate(name);
     const operation = this.spec.operations.get(name.text);
     if (!operation) this.reporter.error("unknown-name", location, `operation '${name.text}' is not declared`);
+    this.addReference("operation", name);
     const triggers = this.parseCaseTriggers();
+    const item = this.addToOutline("case", name);
+    item.name = `${name.text}(${triggers.map(({ text }) => text).join(", ")})`;
+    item.fullLocation = this.lexer.locateFrom(name);
     if (operation) this.addCase(operation, triggers, location);
   }
 
@@ -381,6 +411,7 @@ export class Parser {
 
   private parseCaseTrigger(): Token {
     const name = this.take();
+    this.addReference("node", name);
     if (!this.spec.nodes.has(name.text)) {
       this.reporter.error("unknown-name", this.lexer.locate(name), `node type '${name.text}' is not declared`);
     }
@@ -414,11 +445,12 @@ export class Parser {
   private declareNode(
     name: Token,
     parentName: Token | undefined,
-    details: Pick<TreeNode, "kind" | "isAbstract" | "isTypedef">,
+    details: Pick<TreeNode, "kind" | "isAbstract" | "isTypedef" | "declaration">,
   ): TreeNode {
     const parent = parentName && this.findOrAddNode(parentName);
     const node = this.findOrAddNode(name);
     const location = this.lexer.locate(name);
+    this.addReference("node", name, true);
     if (node.kind !== "undeclared") {
       this.reporter.error("duplicate-name", location, `node type '${name.text}' is already declared`, [
         { message: "previous declaration here", location: node.location },
@@ -435,6 +467,7 @@ export class Parser {
     if (existing) return existing;
     const node: TreeNode = {
       name: name.text,
+      declaration: "",
       kind: "undeclared",
       isAbstract: false,
       isTypedef: false,
@@ -472,6 +505,17 @@ export class Parser {
     this.reporter.error("duplicate-name", field.location, `field '${field.name}' is already declared`, [
       { message: "previous declaration here", location: previous.location },
     ]);
+  }
+
+  private addReference(kind: Reference["kind"], name: Token, isDeclaration = false): void {
+    this.spec.references.push({ kind, name: name.text, isDeclaration, location: this.lexer.locate(name) });
+  }
+
+  private addToOutline(kind: OutlineItem["kind"], name: Token, detail = "", list = this.spec.outline): OutlineItem {
+    const location = this.lexer.locate(name);
+    const item: OutlineItem = { kind, name: name.text, detail, location, fullLocation: location, children: [] };
+    list.push(item);
+    return item;
   }
 
   private get token(): Token {
