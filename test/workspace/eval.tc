@@ -1,0 +1,3 @@
+%operation void eval(Expr *e)
+eval(Add) {}
+eval(Sub) {}

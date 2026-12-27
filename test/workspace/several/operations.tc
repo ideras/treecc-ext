@@ -1,0 +1,2 @@
+%operation void show(Base *b)
+show(Base) {}

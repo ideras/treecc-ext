@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import * as vscode from "vscode";
+
+const tests: Record<string, () => Promise<void>> = {
+  async "an included file is checked with its root file"() {
+    await open("eval.tc");
+    await waitForProblems("eval.tc", []);
+  },
+
+  async "unsaved changes update the other files"() {
+    await insert("ast.tc", 3, "%node Mul Expr\n");
+    await waitForProblems("eval.tc", ["0:16 node type 'Mul' is not handled in operation 'eval'"]);
+    await vscode.commands.executeCommand("undo");
+    await waitForProblems("eval.tc", []);
+  },
+
+  async "problems have exact positions"() {
+    await insert("eval.tc", 3, "eval(Missing) {}\n");
+    await waitForProblems("eval.tc", ["3:5 node type 'Missing' is not declared"]);
+    await vscode.commands.executeCommand("undo");
+    await waitForProblems("eval.tc", []);
+  },
+
+  async "configured files are checked together"() {
+    await open("several/operations.tc");
+    await waitForProblems("several/operations.tc", []);
+    await insert("several/operations.tc", 2, "show(Other) {}\n");
+    await waitForProblems("several/operations.tc", ["2:5 node type 'Other' is not declared"]);
+  },
+
+  async "a byte order mark is an error"() {
+    const uri = locate("mark.tc");
+    await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode("\uFEFF%node A\n"));
+    await open("mark.tc");
+    await waitForProblems("mark.tc", [
+      "0:0 treecc cannot read a byte order mark: save the file as UTF-8 without BOM",
+      "0:6 base node type 'A' must be declared with %typedef",
+    ]);
+  },
+};
+
+function locate(name: string): vscode.Uri {
+  return vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, name);
+}
+
+function open(name: string): Thenable<vscode.TextEditor> {
+  return vscode.window.showTextDocument(locate(name));
+}
+
+async function insert(name: string, line: number, text: string): Promise<void> {
+  const editor = await open(name);
+  await editor.edit((edit) => edit.insert(new vscode.Position(line, 0), text));
+}
+
+function problemsOf(name: string): string[] {
+  return vscode.languages
+    .getDiagnostics(locate(name))
+    .map(({ range: { start }, message }) => `${start.line}:${start.character} ${message}`);
+}
+
+async function waitForProblems(name: string, expected: string[]): Promise<void> {
+  await pause(600);
+  for (let attempt = 0; attempt < 50 && problemsOf(name).join() !== expected.join(); attempt++) await pause(100);
+  assert.deepEqual(problemsOf(name), expected);
+}
+
+function pause(milliseconds: number): Promise<void> {
+  return new Promise((done) => setTimeout(done, milliseconds));
+}
+
+export async function run(): Promise<void> {
+  for (const [name, test] of Object.entries(tests)) {
+    await test();
+    console.log(`passed: ${name}`);
+  }
+}
