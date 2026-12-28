@@ -1,4 +1,4 @@
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { listIncludes } from "../linter/includes.ts";
 import { SourceFile } from "../linter/source.ts";
 
@@ -7,8 +7,7 @@ export class IncludeGraph {
   private readonly includes = new Map<string, string[]>();
 
   update(path: string, text: string): void {
-    const names = listIncludes(new SourceFile(path, text));
-    this.includes.set(path, names.map((name) => resolve(dirname(path), name)));
+    this.includes.set(path, listIncludes(new SourceFile(path, text)).map((included) => resolve(included)));
   }
 
   remove(path: string): void {

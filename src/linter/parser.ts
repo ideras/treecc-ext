@@ -2,6 +2,7 @@ import { checkNodeByValue } from "./checks.ts";
 import { parseCppDeclaration } from "./cpp-declaration.ts";
 import type { Reporter } from "./diagnostics.ts";
 import { triggerRoots } from "./dispatch.ts";
+import { includedPath } from "./includes.ts";
 import { Lexer, type Token, type TokenKind } from "./lexer.ts";
 import { inheritsFrom, type Case, type Field, type Operation, type OutlineItem, type Parameter, type Reference, type Specification, type TreeNode } from "./model.ts";
 import { checkOption, languageOf, type Language } from "./options.ts";
@@ -130,7 +131,7 @@ export class Parser {
   }
 
   private include(name: string): void {
-    const path = this.openFiles.at(-1)!.path.replace(/[^/\\]*$/, "") + name;
+    const path = includedPath(this.openFiles.at(-1)!.path, name);
     if (this.openFiles.some((file) => samePath(file.path, path))) {
       this.reporter.error("include", this.here(), `'${path}' includes itself`);
       return;

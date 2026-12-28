@@ -33,6 +33,11 @@ test("includes inside comments and C++ do not count", () => {
   assertSpecifications(graph, "b.tc", [["b.tc"]]);
 });
 
+test("an absolute path is joined to the folder, as treecc does", () => {
+  const graph = createGraph({ "a.tc": `%include "${resolve("b.tc")}"`, "b.tc": "" });
+  assertSpecifications(graph, "b.tc", [["b.tc"]]);
+});
+
 test("an include cycle is checked from the file itself", () => {
   const graph = createGraph({ "a.tc": '%include "b.tc"', "b.tc": '%include "a.tc"' });
   assertSpecifications(graph, "b.tc", [["b.tc"]]);
