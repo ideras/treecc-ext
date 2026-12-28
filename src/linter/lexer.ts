@@ -37,6 +37,8 @@ export class Lexer {
   token: Token = { kind: "eof", text: "", start: 0, end: 0 };
   /** Whether code blocks can have raw strings and digit separators, as in C++17. */
   readsCpp17 = false;
+  /** What the text ends inside of, if something is unfinished. */
+  endsInside?: "string" | "comment" | "code";
   private previousEnd = 0;
   private offset = 0;
   private readonly source: SourceFile;
@@ -79,6 +81,15 @@ export class Lexer {
     return isSameLine || end === 0 ? this.locate() : this.source.locate(end - 1, end);
   }
 
+  /** Whether the last token has something after it, such as a space. */
+  get hasTextAfterLastToken(): boolean {
+    return this.text === "" || this.previousEnd < this.text.length;
+  }
+
+  get endsOnNewLine(): boolean {
+    return /(^|[\r\n])\s*$/.test(this.text);
+  }
+
   private read(fields: boolean, inCppType: boolean): Token {
     while (this.offset < this.text.length) {
       if (this.skipSpace()) continue;
@@ -90,10 +101,14 @@ export class Lexer {
 
   private skipSpace(): boolean {
     const space = this.match(/[ \t\f\v\r\n]+|\/\/[^\r\n]*/y);
+    if (space?.startsWith("//") && this.offset === this.text.length) this.endsInside = "comment";
     if (space) return true;
     if (!this.text.startsWith("/*", this.offset)) return false;
     const end = this.text.indexOf("*/", this.offset + 2);
-    if (end < 0) this.error(this.offset, this.offset + 2, "end of file inside comment");
+    if (end < 0) {
+      this.endsInside = "comment";
+      this.error(this.offset, this.offset + 2, "end of file inside comment");
+    }
     this.offset = end < 0 ? this.text.length : end + 2;
     return true;
   }
@@ -139,6 +154,7 @@ export class Lexer {
     if (this.match(/%\{/y)) return this.readSection(start);
     if (this.match(/%%/y)) {
       this.offset = this.text.length;
+      this.endsInside = "code";
       this.checkNulls(start);
       return this.make("rest", start);
     }
@@ -156,7 +172,10 @@ export class Lexer {
 
   private readSection(start: number): Token {
     const end = this.text.indexOf("%}", this.offset);
-    if (end < 0) this.error(start, start + 2, "end of file inside literal code block");
+    if (end < 0) {
+      this.endsInside = "code";
+      this.error(start, start + 2, "end of file inside literal code block");
+    }
     this.offset = end < 0 ? this.text.length : end + 2;
     this.checkNulls(start);
     return this.make("section", start);
@@ -166,14 +185,18 @@ export class Lexer {
     const start = this.offset++;
     this.match(quote === '"' ? /[^"\r\n]*/y : /[^'\r\n]*/y);
     if (this.text[this.offset] === quote) this.offset++;
-    else this.unfinishedString(start);
+    else {
+      if (this.offset === this.text.length) this.endsInside = "string";
+      this.unfinishedString(start);
+    }
     this.checkNulls(start);
     return { ...this.make("string", start), text: this.text.slice(start + 1, this.offset).replace(quote, "") };
   }
 
   private readCode(): Token {
     const start = this.offset++;
-    for (let depth = 1; depth > 0; ) {
+    let depth = 1;
+    while (depth > 0) {
       this.skipPlainCode();
       const char = this.text[this.offset];
       if (char === undefined) {
@@ -188,6 +211,7 @@ export class Lexer {
         this.offset++;
       }
     }
+    if (depth > 0) this.endsInside = "code";
     this.checkNulls(start);
     return this.make("code", start);
   }

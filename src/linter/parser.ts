@@ -1,12 +1,22 @@
 import { checkNodeByValue } from "./checks.ts";
 import { parseCppDeclaration } from "./cpp-declaration.ts";
 import type { Reporter } from "./diagnostics.ts";
+import { triggerRoots } from "./dispatch.ts";
+import { includedPath } from "./includes.ts";
 import { Lexer, type Token, type TokenKind } from "./lexer.ts";
 import { inheritsFrom, type Case, type Field, type Operation, type OutlineItem, type Parameter, type Reference, type Specification, type TreeNode } from "./model.ts";
 import { checkOption, languageOf, type Language } from "./options.ts";
 import { SourceFile, type Location } from "./source.ts";
 
 export type ReadFile = (path: string) => string | undefined;
+
+/** What can be written at the end of a text. */
+export type Context =
+  | { kind: "none" | "declaration" | "field" | "parameter" | "option" | "literal" | "operation-name" | "type-argument" }
+  | { kind: "type" | "node-flag"; used: TokenKind[] }
+  | { kind: "parent"; node: string }
+  | { kind: "option-value"; option: string; isQuoted: boolean }
+  | { kind: "trigger"; operation: string; previous: string[]; start: number };
 
 interface TypeAndName {
   type?: string;
@@ -32,6 +42,7 @@ export class Parser {
   private readonly readFile: ReadFile;
   private readonly openFiles: SourceFile[];
   private readonly lexer: Lexer;
+  private context?: Context;
 
   constructor(
     source: SourceFile,
@@ -50,6 +61,24 @@ export class Parser {
   parse(): void {
     this.advance();
     while (!this.at("eof")) this.parseDeclaration();
+    this.suggest({ kind: this.lexer.hasTextAfterLastToken ? "declaration" : "none" });
+  }
+
+  /** Tells what can be written after the text, once it is parsed. */
+  contextAtEnd(): Context {
+    const isUnfinishedValue = this.lexer.endsInside === "string" && this.context?.kind === "option-value";
+    if (!this.context || (this.lexer.endsInside && !isUnfinishedValue)) return { kind: "none" };
+    return this.context;
+  }
+
+  /** Records what can be written here if the text ends. The first call wins, since the rest are error recovery. */
+  private suggest(context: Context): void {
+    if (this.at("eof")) this.context ??= context;
+  }
+
+  /** Like `suggest`, where the declaration can also be complete. Then a new line starts another one. */
+  private suggestOrEnd(context: Context): void {
+    this.suggest(this.lexer.endsOnNewLine ? { kind: "declaration" } : context);
   }
 
   private parseDeclaration(): void {
@@ -83,6 +112,7 @@ export class Parser {
 
   private parseLiteral(): void {
     while (this.at("%both", "%decls", "%end")) this.advance();
+    this.suggest({ kind: "literal" });
     if (this.at("section", "rest")) this.advance();
     else this.syntaxError("literal definition block expected");
   }
@@ -101,7 +131,7 @@ export class Parser {
   }
 
   private include(name: string): void {
-    const path = this.openFiles.at(-1)!.path.replace(/[^/\\]*$/, "") + name;
+    const path = includedPath(this.openFiles.at(-1)!.path, name);
     if (this.openFiles.some((file) => samePath(file.path, path))) {
       this.reporter.error("include", this.here(), `'${path}' includes itself`);
       return;
@@ -116,13 +146,12 @@ export class Parser {
 
   private parseOption(): void {
     this.advance();
+    this.suggest({ kind: "option" });
     const name = this.token;
     if (!this.expect("identifier", "option name expected")) return;
-    let value: string | undefined;
-    if (this.skip("=")) {
-      if (this.at("identifier", "string")) value = this.take().text;
-      else this.syntaxError("identifier or string expected");
-    }
+    this.suggestOrEnd({ kind: "none" });
+    const value = this.skip("=") ? this.parseOptionValue(name.text) : undefined;
+    this.suggestOrEnd({ kind: "none" });
     const problem = checkOption(name.text, value);
     const location = this.lexer.locate(name);
     if (problem) {
@@ -133,6 +162,14 @@ export class Parser {
     if (name.text === "ptr_name") this.spec.pointerName = value!;
     if (name.text === "kind_type") this.spec.kindType = value!;
     if (name.text === "lang") this.changeLanguage(languageOf(value!), location);
+  }
+
+  private parseOptionValue(option: string): string | undefined {
+    this.suggest({ kind: "option-value", option, isQuoted: false });
+    if (this.lexer.endsInside === "string") this.context ??= { kind: "option-value", option, isQuoted: true };
+    if (this.at("identifier", "string")) return this.take().text;
+    this.syntaxError("identifier or string expected");
+    return undefined;
   }
 
   private changeLanguage(language: Language, location: Location): void {
@@ -178,9 +215,14 @@ export class Parser {
     const start = this.take();
     const name = this.token;
     if (!this.expect("identifier", "identifier expected")) return;
+    this.suggestOrEnd({ kind: "parent", node: name.text });
     const parent = this.at("identifier") ? this.take() : undefined;
     const flags = new Set<TokenKind>();
-    while (this.at("%abstract", "%typedef")) flags.add(this.take().kind);
+    this.suggestOrEnd({ kind: "node-flag", used: [] });
+    while (this.at("%abstract", "%typedef")) {
+      flags.add(this.take().kind);
+      this.suggestOrEnd({ kind: "node-flag", used: [...flags] });
+    }
     const node = this.declareNode(name, parent, {
       kind: "node",
       isAbstract: flags.has("%abstract"),
@@ -200,10 +242,13 @@ export class Parser {
   }
 
   private parseFields(node: TreeNode): void {
+    this.suggest({ kind: "field" });
     while (!this.at("}", "eof")) {
-      if (this.skip(";")) continue;
-      this.parseField(node);
-      if (this.skip(";")) continue;
+      if (!this.at(";")) this.parseField(node);
+      if (this.skip(";")) {
+        this.suggest({ kind: "field" });
+        continue;
+      }
       this.syntaxError("';' expected");
       if (!this.at("identifier", "}")) this.advance();
     }
@@ -212,6 +257,7 @@ export class Parser {
 
   private parseField(node: TreeNode): void {
     const isNocreate = this.skip("%nocreate");
+    this.suggest({ kind: "type", used: ["%virtual", "%inline", "%split"] });
     const { type, name } = this.parseTypeAndName("field");
     if (!type || !name) {
       this.syntaxError(type ? "field name expected" : "field declaration expected");
@@ -235,7 +281,8 @@ export class Parser {
 
   private parseTypeAndName(kind: "field" | "parameter" | "operation"): TypeAndName {
     if (!this.isCpp17) return this.parseSimpleType();
-    const { type, name, words } = parseCppDeclaration(this.lexer, this.reporter, kind);
+    const { type, name, words, needsTypeArgument } = parseCppDeclaration(this.lexer, this.reporter, kind);
+    if (needsTypeArgument) this.suggest({ kind: "type-argument" });
     for (const word of words) this.addReference("node", word);
     return { type, name };
   }
@@ -271,6 +318,7 @@ export class Parser {
     if (!header) return;
     const location = this.lexer.locate(header.name);
     const parameters = this.parseParameters();
+    this.suggestOrEnd({ kind: "none" });
     const declaration = this.lexer.textFrom(start);
     const triggerCount = this.chooseTriggers(parameters, location);
     this.parseOperationDefault(header, isVirtual);
@@ -291,7 +339,11 @@ export class Parser {
 
   private parseOperationFlags(): boolean {
     const flags = new Set<TokenKind>();
-    while (this.at("%virtual", "%inline", "%split")) flags.add(this.take().kind);
+    this.suggest({ kind: "type", used: ["%operation"] });
+    while (this.at("%virtual", "%inline", "%split")) {
+      flags.add(this.take().kind);
+      this.suggest({ kind: "type", used: ["%operation", ...flags] });
+    }
     if (flags.has("%virtual") && flags.has("%inline")) {
       this.syntaxError("'virtual' and 'inline' cannot be used together");
     }
@@ -333,11 +385,13 @@ export class Parser {
     const list: Parameter[] = [];
     let triggerCount = 0;
     if (!this.expect("(", "'(' expected")) return { list, triggerCount };
+    this.suggest({ kind: "parameter" });
     while (this.atParameter()) {
       const parameter = this.parseParameter();
       if (parameter.isTrigger) triggerCount++;
       if (parameter.type !== "" && parameter.type !== "void") list.push(parameter);
       if (!this.skip(",")) break;
+      this.suggest({ kind: "parameter" });
       if (!this.atParameter()) this.syntaxError("parameter declaration expected");
     }
     this.expect(")", "')' expected");
@@ -350,6 +404,7 @@ export class Parser {
 
   private parseParameter(): Parameter {
     const isTrigger = this.skip("[");
+    this.suggest({ kind: "parameter" });
     const start = this.token;
     const { type = "", name } = this.parseTypeAndName("parameter");
     if (isTrigger) this.expect("]", "']' expected");
@@ -407,6 +462,7 @@ export class Parser {
         continue;
       }
       if (!this.skip(",")) break;
+      this.suggest({ kind: "operation-name" });
       if (!this.at("identifier")) this.syntaxError("identifier expected");
     }
     this.expect("code", "code block expected");
@@ -419,22 +475,24 @@ export class Parser {
     const operation = this.spec.operations.get(name.text);
     if (!operation) this.reporter.error("unknown-name", location, `operation '${name.text}' is not declared`);
     this.addReference("operation", name);
-    const triggers = this.parseCaseTriggers();
+    const triggers = this.parseCaseTriggers(name);
     const item = this.addToOutline("case", name);
     item.name = `${name.text}(${triggers.map(({ text }) => text).join(", ")})`;
     item.fullLocation = this.lexer.locateFrom(name);
     if (operation) this.addCase(operation, triggers, location);
   }
 
-  private parseCaseTriggers(): Token[] {
+  private parseCaseTriggers({ text: operation, start }: Token): Token[] {
     const triggers: Token[] = [];
     if (!this.expect("(", "'(' expected")) return triggers;
+    this.suggest({ kind: "trigger", operation, previous: [], start });
     while (this.at("identifier")) {
       triggers.push(this.parseCaseTrigger());
       if (!this.skip(",")) {
         if (!this.at(")")) this.syntaxError("',' expected");
         break;
       }
+      this.suggest({ kind: "trigger", operation, previous: triggers.map(({ text }) => text), start });
       if (!this.at("identifier")) this.syntaxError("type name expected");
     }
     this.expect(")", "')' expected");
@@ -456,11 +514,9 @@ export class Parser {
       this.reporter.error("operation", location, "incorrect number of triggers for operation", related);
       return;
     }
-    const expected = operation.parameters.filter(({ isTrigger }) => isTrigger);
     const triggers = names.map(({ text }) => this.spec.nodes.get(text));
     let isValid = triggers.every((node) => node !== undefined);
-    expected.forEach(({ type }, index) => {
-      const ancestor = this.spec.nodeOfType(type);
+    triggerRoots(operation, this.spec).forEach((ancestor, index) => {
       const node = triggers[index];
       if (!ancestor || !node || inheritsFrom(node, ancestor)) return;
       isValid = false;
@@ -593,6 +649,7 @@ export class Parser {
   }
 
   private syntaxError(message: string): void {
+    this.suggest({ kind: "none" });
     this.reporter.error("syntax", this.lexer.locateMissing(), message);
   }
 }

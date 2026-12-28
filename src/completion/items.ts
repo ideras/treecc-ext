@@ -1,8 +1,8 @@
+import { isMissing, triggerRoots } from "../linter/dispatch.ts";
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
-import { checkOptionLanguage, languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
-import type { Language } from "../linter/options.ts";
-import type { Context } from "./context.ts";
-import { directiveDocs, optionDocs } from "./documentation.ts";
+import { checkOptionLanguage, options, type Language } from "../linter/options.ts";
+import type { Context } from "../linter/parser.ts";
+import { directiveDocs } from "./documentation.ts";
 import snippets from "./snippets.json" with { type: "json" };
 
 export interface Item {
@@ -35,7 +35,7 @@ export function itemsFor(context: Context, spec: Specification, isCurrentCase: (
       ...(includes(context.used, "%operation") ? [{ label: "void", kind: "type", group: 0 } as const] : []),
       ...directiveItems(["%virtual", "%inline", "%split"].filter((flag) => !includes(context.used, flag))),
     ];
-    case "option": return optionNames.map((name) => optionItem(name, spec.language));
+    case "option": return Object.keys(options).map((name) => optionItem(name, spec.language));
     case "option-value": return optionValueItems(context.option, context.isQuoted);
     case "type-argument": return typeArgumentItems(spec);
     case "trigger": return triggerItems(spec, context.operation, context.previous, isCurrentCase);
@@ -110,22 +110,23 @@ function typeArgumentItems(spec: Specification): Item[] {
 }
 
 function optionItem(name: string, language: Language): Item {
+  const { accepts, values, documentation } = options[name];
   const isSupported = checkOptionLanguage(name, language) === undefined;
   return {
     label: name,
     kind: "option",
-    snippet: needsValue(name) ? `${name} = ` : name,
+    snippet: accepts ? `${name} = ` : name,
     detail: isSupported ? undefined : `not available in ${language}`,
-    documentation: optionDocs[name],
+    documentation,
     group: name === "lang" ? 0 : isSupported ? 1 : 2,
-    suggestsMore: name === "lang" || name === "ownership",
+    suggestsMore: values !== undefined,
   };
 }
 
 function optionValueItems(option: string, isQuoted: boolean): Item[] {
-  if (option === "ownership") return ownershipModes.map((label, group) => ({ label, kind: "value", group }));
-  if (option !== "lang") return [];
-  return languageNames.map((name, group) => ({ label: isQuoted ? name : `"${name}"`, kind: "value", group }));
+  const values = (Object.hasOwn(options, option) && options[option].values) || [];
+  const needsQuotes = !isQuoted && values.some((value) => /\W/.test(value));
+  return values.map((value, group) => ({ label: needsQuotes ? `"${value}"` : value, kind: "value", group }));
 }
 
 function triggerItems(
@@ -135,23 +136,20 @@ function triggerItems(
   isCurrentCase: (candidate: Case) => boolean,
 ): Item[] {
   const operation = spec.operations.get(operationName);
-  const parameter = operation?.parameters.filter(({ isTrigger }) => isTrigger)[previous.length];
-  const root = parameter && spec.nodeOfType(parameter.type);
-  if (!operation || !root) return [];
-  const others = previousCases(operation, previous).filter((candidate) => !isCurrentCase(candidate));
-  const used = others.map(({ triggers }) => triggers[previous.length]);
-  return [...spec.nodes.values()].filter((node) => inheritsFrom(node, root)).map((node) => triggerItem(node, used));
+  const root = operation && triggerRoots(operation, spec)[previous.length];
+  if (!root) return [];
+  const others = { ...operation, cases: operation.cases.filter((candidate) => !isCurrentCase(candidate)) };
+  const start = previous.map((name) => spec.nodes.get(name)).filter((node) => node !== undefined);
+  const used = previousCases(others, previous).map(({ triggers }) => triggers[previous.length]);
+  return [...spec.nodes.values()].filter((node) => inheritsFrom(node, root)).map((node) => {
+    if (start.length === previous.length && isMissing(others, spec, [...start, node])) return { ...nodeItem(node, 0), detail: "missing" };
+    return used.includes(node) ? { ...nodeItem(node, 2), detail: "already has a case" } : nodeItem(node, 1);
+  });
 }
 
 /** Finds the cases that start with the triggers already written. */
 function previousCases({ cases }: Operation, previous: string[]): Case[] {
   return cases.filter(({ triggers }) => previous.every((name, index) => triggers[index].name === name));
-}
-
-function triggerItem(node: TreeNode, used: TreeNode[]): Item {
-  if (used.includes(node)) return { ...nodeItem(node, 2), detail: "already has a case" };
-  const isMissing = !node.isAbstract && !used.some((ancestor) => inheritsFrom(node, ancestor));
-  return isMissing ? { ...nodeItem(node, 0), detail: "missing" } : nodeItem(node, 1);
 }
 
 function nodeItem(node: TreeNode, group: number): Item {

@@ -6,6 +6,8 @@ export interface CppDeclaration {
   name?: Token;
   /** Names inside the type that could be nodes. */
   words: Token[];
+  /** Whether the text ends where a template argument can be written. */
+  needsTypeArgument?: boolean;
 }
 
 type DeclarationKind = "field" | "parameter" | "operation";
@@ -29,7 +31,9 @@ export function parseCppDeclaration(lexer: Lexer, reporter: Reporter, kind: Decl
   scanner.scan();
   const { text, words, last } = scanner;
   const name = trailingName(text);
-  if (!name || !last || (kind !== "operation" && !isVariable(text, name))) return { type: text || undefined, words };
+  if (!name || !last || (kind !== "operation" && !isVariable(text, name))) {
+    return { type: text || undefined, words, needsTypeArgument: scanner.needsTypeArgument };
+  }
   const token: Token = { kind: "identifier", text: name, start: last.end - name.length, end: last.end };
   const rest = text.slice(0, -name.length).trimEnd();
   const { type, isValid } = kind === "operation" ? removeClassName(rest) : { type: rest, isValid: true };
@@ -66,6 +70,7 @@ class Scanner {
   text = "";
   words: Token[] = [];
   last?: Token;
+  needsTypeArgument = false;
   private readonly lexer: Lexer;
   private readonly reporter: Reporter;
   private readonly kind: DeclarationKind;
@@ -88,6 +93,10 @@ class Scanner {
     }
     const open = this.brackets.at(-1);
     if (!open) return;
+    this.needsTypeArgument =
+      this.lexer.token.kind === "eof"
+      && this.brackets.some(({ kind }) => kind === "<")
+      && (this.last?.kind === "<" || this.last?.kind === ",");
     this.reporter.error("syntax", this.lexer.locate(open), `'${open.kind}' is never closed`);
     this.text = "";
   }

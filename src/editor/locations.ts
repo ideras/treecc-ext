@@ -1,9 +1,8 @@
-import { resolve } from "node:path";
 import * as vscode from "vscode";
 import type { Location } from "../linter/source.ts";
 
 export function convertLocation(location: Location): vscode.Location {
-  return new vscode.Location(vscode.Uri.file(resolve(location.file)), convertRange(location));
+  return new vscode.Location(vscode.Uri.file(location.file), convertRange(location));
 }
 
 export function convertRange({ range: { start, end } }: Location): vscode.Range {

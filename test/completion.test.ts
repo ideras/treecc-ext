@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contextAfter } from "../src/completion/context.ts";
-import { directiveDocs, optionDocs } from "../src/completion/documentation.ts";
+import { directiveDocs } from "../src/completion/documentation.ts";
 import { itemsFor, type Item } from "../src/completion/items.ts";
 import snippets from "../src/completion/snippets.json" with { type: "json" };
 import { lint, parse } from "../src/linter/index.ts";
 import { keywords } from "../src/linter/lexer.ts";
-import { optionNames } from "../src/linter/options.ts";
+import { options } from "../src/linter/options.ts";
 
 const nodes = `%option lang = "C++"
 %node Expr %abstract %typedef
@@ -38,6 +38,8 @@ const contexts: [text: string, kind: string][] = [
   ["%node A = { %nocreate int x = {1}; ", "field"],
   ["%node A = { int ", "none"],
   ["%enum A = { ", "none"],
+  ["%enum ", "none"],
+  ["%enum A = { B, ", "none"],
   ["%option ", "option"],
   ["%option lang = ", "option-value"],
   ['%option lang = "', "option-value"],
@@ -95,6 +97,20 @@ test("each trigger suggests its own type", () => {
   assert.deepEqual(labels(text), ["Decimal", "Kind", "Whole"]);
 });
 
+test("a case for a parent covers its children in every trigger", () => {
+  const text = `${nodes}%operation void f([Expr *e], [Kind k])\nf(Expr, Kind) {}\n`;
+  assert.deepEqual(suggest(`${text}f(`).filter(({ detail }) => detail === "missing"), []);
+  assert.deepEqual(suggest(`${text}f(Add, `).filter(({ detail }) => detail === "missing"), []);
+});
+
+test("a trigger is missing until all its combinations have a case", () => {
+  const text = `${nodes}%operation void f([Expr *e], [Kind k])\nf(Binary, Kind) {}\nf(Number, Whole) {}\n`;
+  const missing = (start: string) => suggest(text + start).filter(({ detail }) => detail === "missing").map(({ label }) => label);
+  assert.deepEqual(missing("f("), ["Number"]);
+  assert.deepEqual(missing("f(Number, "), ["Decimal"]);
+  assert.deepEqual(missing("f(Expr, "), ["Decimal"]);
+});
+
 test("a parent cannot be the node itself or inherit from it", () => {
   assert.deepEqual(labels(`${nodes}%node Binary `).slice(0, 2), ["Expr", "Number"]);
 });
@@ -113,6 +129,10 @@ const cpp17Contexts: [text: string, kind: string][] = [
   ["%node A = { std::array<int, 1'000> x; ", "field"],
   ["%node A = { std::vector<int> ", "none"],
   ["%operation std::optional<", "type-argument"],
+  ["%node A = { std::function<int(int, ", "type-argument"],
+  ["%operation decltype(x) ", "none"],
+  ["%operation decltype(x) f(", "parameter"],
+  ["%operation void f(A *a, decltype(a) b)\n", "declaration"],
   ["%operation std::function<int(int)> f(", "parameter"],
   ["%operation void f(std::map<int, int> a, ", "parameter"],
   ["%operation void f(std::map<int, int> a)\n", "declaration"],
@@ -134,7 +154,7 @@ test("C++17 fields can own or borrow a node", () => {
 test("accepting %option suggests the options", () => {
   const item = suggest("").find(({ label }) => label === "%option")!;
   assert.ok(item.suggestsMore);
-  assert.deepEqual(labels(item.snippet!).toSorted(), optionNames.toSorted());
+  assert.deepEqual(labels(item.snippet!).toSorted(), Object.keys(options).toSorted());
 });
 
 test("options for other languages come last", () => {
@@ -154,9 +174,8 @@ test("operations are suggested where a case can start", () => {
   assert.deepEqual(labels(`${text}print(Add), `), ["print"]);
 });
 
-test("every directive and option is documented", () => {
+test("every directive is documented", () => {
   assert.deepEqual(Object.keys(directiveDocs).filter((name) => name !== "%{").sort(), [...keywords].sort());
-  assert.deepEqual(Object.keys(optionDocs).sort(), [...optionNames].sort());
 });
 
 test("templates have valid syntax", () => {
