@@ -2,7 +2,7 @@ import { isMissing, triggerRoots } from "../linter/dispatch.ts";
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
 import { checkOptionLanguage, languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
 import type { Language } from "../linter/options.ts";
-import type { Context } from "./context.ts";
+import type { Context } from "../linter/parser.ts";
 import { directiveDocs, optionDocs } from "./documentation.ts";
 import snippets from "./snippets.json" with { type: "json" };
 

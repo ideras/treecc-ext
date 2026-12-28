@@ -1,9 +1,10 @@
 import { resolve } from "node:path";
-import { contextAfter, type Context } from "../completion/context.ts";
+import { contextAfter } from "../completion/context.ts";
 import { itemsFor, type Item } from "../completion/items.ts";
 import { describe } from "../linter/describe.ts";
 import { lint, parse, type Diagnostic } from "../linter/index.ts";
 import type { Case, OutlineItem, Reference, Specification } from "../linter/model.ts";
+import type { Context } from "../linter/parser.ts";
 import { SourceFile, type Location, type Position } from "../linter/source.ts";
 import { IncludeGraph } from "./specifications.ts";
 
