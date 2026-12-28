@@ -95,6 +95,20 @@ test("each trigger suggests its own type", () => {
   assert.deepEqual(labels(text), ["Decimal", "Kind", "Whole"]);
 });
 
+test("a case for a parent covers its children in every trigger", () => {
+  const text = `${nodes}%operation void f([Expr *e], [Kind k])\nf(Expr, Kind) {}\n`;
+  assert.deepEqual(suggest(`${text}f(`).filter(({ detail }) => detail === "missing"), []);
+  assert.deepEqual(suggest(`${text}f(Add, `).filter(({ detail }) => detail === "missing"), []);
+});
+
+test("a trigger is missing until all its combinations have a case", () => {
+  const text = `${nodes}%operation void f([Expr *e], [Kind k])\nf(Binary, Kind) {}\nf(Number, Whole) {}\n`;
+  const missing = (start: string) => suggest(text + start).filter(({ detail }) => detail === "missing").map(({ label }) => label);
+  assert.deepEqual(missing("f("), ["Number"]);
+  assert.deepEqual(missing("f(Number, "), ["Decimal"]);
+  assert.deepEqual(missing("f(Expr, "), ["Decimal"]);
+});
+
 test("a parent cannot be the node itself or inherit from it", () => {
   assert.deepEqual(labels(`${nodes}%node Binary `).slice(0, 2), ["Expr", "Number"]);
 });

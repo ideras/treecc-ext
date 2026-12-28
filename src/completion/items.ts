@@ -1,3 +1,4 @@
+import { isMissing, triggerRoots } from "../linter/dispatch.ts";
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
 import { checkOptionLanguage, languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
 import type { Language } from "../linter/options.ts";
@@ -135,23 +136,20 @@ function triggerItems(
   isCurrentCase: (candidate: Case) => boolean,
 ): Item[] {
   const operation = spec.operations.get(operationName);
-  const parameter = operation?.parameters.filter(({ isTrigger }) => isTrigger)[previous.length];
-  const root = parameter && spec.nodeOfType(parameter.type);
-  if (!operation || !root) return [];
-  const others = previousCases(operation, previous).filter((candidate) => !isCurrentCase(candidate));
-  const used = others.map(({ triggers }) => triggers[previous.length]);
-  return [...spec.nodes.values()].filter((node) => inheritsFrom(node, root)).map((node) => triggerItem(node, used));
+  const root = operation && triggerRoots(operation, spec)[previous.length];
+  if (!root) return [];
+  const others = { ...operation, cases: operation.cases.filter((candidate) => !isCurrentCase(candidate)) };
+  const start = previous.map((name) => spec.nodes.get(name)).filter((node) => node !== undefined);
+  const used = previousCases(others, previous).map(({ triggers }) => triggers[previous.length]);
+  return [...spec.nodes.values()].filter((node) => inheritsFrom(node, root)).map((node) => {
+    if (start.length === previous.length && isMissing(others, spec, [...start, node])) return { ...nodeItem(node, 0), detail: "missing" };
+    return used.includes(node) ? { ...nodeItem(node, 2), detail: "already has a case" } : nodeItem(node, 1);
+  });
 }
 
 /** Finds the cases that start with the triggers already written. */
 function previousCases({ cases }: Operation, previous: string[]): Case[] {
   return cases.filter(({ triggers }) => previous.every((name, index) => triggers[index].name === name));
-}
-
-function triggerItem(node: TreeNode, used: TreeNode[]): Item {
-  if (used.includes(node)) return { ...nodeItem(node, 2), detail: "already has a case" };
-  const isMissing = !node.isAbstract && !used.some((ancestor) => inheritsFrom(node, ancestor));
-  return isMissing ? { ...nodeItem(node, 0), detail: "missing" } : nodeItem(node, 1);
 }
 
 function nodeItem(node: TreeNode, group: number): Item {

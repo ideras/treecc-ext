@@ -1,6 +1,7 @@
 import { checkNodeByValue } from "./checks.ts";
 import { parseCppDeclaration } from "./cpp-declaration.ts";
 import type { Reporter } from "./diagnostics.ts";
+import { triggerRoots } from "./dispatch.ts";
 import { Lexer, type Token, type TokenKind } from "./lexer.ts";
 import { inheritsFrom, type Case, type Field, type Operation, type OutlineItem, type Parameter, type Reference, type Specification, type TreeNode } from "./model.ts";
 import { checkOption, languageOf, type Language } from "./options.ts";
@@ -456,11 +457,9 @@ export class Parser {
       this.reporter.error("operation", location, "incorrect number of triggers for operation", related);
       return;
     }
-    const expected = operation.parameters.filter(({ isTrigger }) => isTrigger);
     const triggers = names.map(({ text }) => this.spec.nodes.get(text));
     let isValid = triggers.every((node) => node !== undefined);
-    expected.forEach(({ type }, index) => {
-      const ancestor = this.spec.nodeOfType(type);
+    triggerRoots(operation, this.spec).forEach((ancestor, index) => {
       const node = triggers[index];
       if (!ancestor || !node || inheritsFrom(node, ancestor)) return;
       isValid = false;

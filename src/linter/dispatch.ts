@@ -1,40 +1,92 @@
-import type { Reporter } from "./diagnostics.ts";
 import { descendants, inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "./model.ts";
 
-/** Checks an operation that selects its case using several parameters. */
-export function checkMultipleDispatch(operation: Operation, spec: Specification, reporter: Reporter): void {
-  const roots = operation.parameters
-    .filter(({ isTrigger }) => isTrigger)
-    .map(({ type }) => spec.nodeOfType(type))
-    .filter((node) => node !== undefined);
-  if (hasOverlap(roots)) {
-    reporter.error("operation", operation.location, "overlap between trigger types");
-    return;
-  }
-  if (roots.length < operation.triggerCount) return;
+/** What happens when an operation is called with every combination of nodes. */
+export interface Dispatch {
+  /** Combinations that no case covers. */
+  missing: TreeNode[][];
+  ambiguous: Ambiguity[];
+  unreachable: Case[];
+}
 
-  const cases = removeDuplicates(operation, reporter);
+export interface Ambiguity {
+  chosen: Case;
+  other: Case;
+  /** The first combination that both cases match. */
+  nodes: TreeNode[];
+}
+
+export interface RepeatedCase {
+  first: Case;
+  repeated: Case;
+}
+
+/** Lists the node that each trigger accepts, or undefined for a trigger whose type is not valid. */
+export function triggerRoots({ parameters }: Operation, spec: Specification): (TreeNode | undefined)[] {
+  return parameters.filter(({ isTrigger }) => isTrigger).map(({ type }) => spec.nodeOfType(type));
+}
+
+export function haveOverlap(roots: (TreeNode | undefined)[]): boolean {
+  return roots.some((a) => roots.some((b) => b && a !== b && inheritsFrom(a, b)));
+}
+
+/** Finds which case runs for each combination of nodes. Returns undefined if a trigger is not valid. */
+export function dispatch(operation: Operation, spec: Specification): Dispatch | undefined {
+  const roots = validRoots(operation, spec);
+  if (!roots) return undefined;
+  const repeated = new Set(findRepeatedCases(operation).map((pair) => pair.repeated));
+  const cases = operation.cases.filter((candidate) => !repeated.has(candidate));
+  const missing: TreeNode[][] = [];
   const reachable = new Set<Case>();
-  const ambiguous = new Set<Case>();
+  const ambiguous = new Map<Case, Ambiguity>();
   for (const nodes of combinations(roots.map(concreteNodes))) {
-    const matches = cases.filter(({ triggers }) => triggers.every((trigger, index) => inheritsFrom(nodes[index], trigger)));
+    const matches = cases.filter((candidate) => covers(candidate, nodes));
     if (matches.length === 0) {
-      reporter.error("missing-case", operation.location, `case '${namesOf(nodes)}' is missing from operation '${operation.name}'`);
+      missing.push(nodes);
       continue;
     }
     const chosen = matches.reduce((best, other) => (precedes(other, best) ? other : best));
     reachable.add(chosen);
     for (const other of matches) {
-      if (other === chosen || ambiguous.has(other) || isMoreSpecific(chosen, other)) continue;
-      ambiguous.add(other);
-      reportAmbiguity(operation, chosen, other, nodes, reporter);
+      if (other === chosen || ambiguous.has(other) || covers(other, chosen.triggers)) continue;
+      ambiguous.set(other, { chosen, other, nodes });
     }
   }
-  reportUnreachable(cases, reachable, ambiguous, reporter);
+  const unreachable = cases.filter((candidate) =>
+    !reachable.has(candidate) && !ambiguous.has(candidate) && candidate.triggers.every((node) => concreteNodes(node).length > 0));
+  return { missing, ambiguous: [...ambiguous.values()], unreachable };
 }
 
-function hasOverlap(roots: TreeNode[]): boolean {
-  return roots.some((a) => roots.some((b) => a !== b && inheritsFrom(a, b)));
+/** Whether a case that starts with these triggers would cover a combination that has no case, using the last one itself. */
+export function isMissing(operation: Operation, spec: Specification, triggers: TreeNode[]): boolean {
+  const roots = validRoots(operation, spec);
+  const last = triggers.at(-1);
+  if (!roots || !last || last.isAbstract) return false;
+  const choices = [...triggers.slice(0, -1).map(concreteNodes), [last], ...roots.slice(triggers.length).map(concreteNodes)];
+  for (const nodes of combinations(choices)) {
+    if (!operation.cases.some((candidate) => covers(candidate, nodes))) return true;
+  }
+  return false;
+}
+
+/** Pairs each case that repeats the triggers of another with the first one. */
+export function findRepeatedCases({ cases }: Operation): RepeatedCase[] {
+  const seen = new Map<string, Case>();
+  return cases.flatMap((candidate) => {
+    const names = namesOf(candidate.triggers);
+    const first = seen.get(names);
+    if (first) return [{ first, repeated: candidate }];
+    seen.set(names, candidate);
+    return [];
+  });
+}
+
+export function namesOf(nodes: TreeNode[]): string {
+  return nodes.map(({ name }) => name).join(", ");
+}
+
+function validRoots(operation: Operation, spec: Specification): TreeNode[] | undefined {
+  const roots = triggerRoots(operation, spec).filter((node) => node !== undefined);
+  return roots.length === operation.triggerCount ? roots : undefined;
 }
 
 function concreteNodes(root: TreeNode): TreeNode[] {
@@ -46,49 +98,12 @@ function* combinations(choices: TreeNode[][], chosen: TreeNode[] = []): Generato
   else for (const node of choices[chosen.length]) yield* combinations(choices, [...chosen, node]);
 }
 
-function removeDuplicates({ name, cases }: Operation, reporter: Reporter): Case[] {
-  const unique = new Map<string, Case>();
-  for (const candidate of cases) {
-    const names = namesOf(candidate.triggers);
-    const first = unique.get(names);
-    if (!first) unique.set(names, candidate);
-    else {
-      reporter.warning("duplicate-case", candidate.location, `case '${names}' of operation '${name}' is repeated: treecc uses only one of them`, [
-        { message: "first case here", location: first.location },
-      ]);
-    }
-  }
-  return [...unique.values()];
+function covers({ triggers }: Case, nodes: TreeNode[]): boolean {
+  return triggers.every((trigger, index) => inheritsFrom(nodes[index], trigger));
 }
 
 /** Treecc compares cases that match the same nodes by the first parameter that differs. */
 function precedes(a: Case, b: Case): boolean {
   const index = a.triggers.findIndex((node, position) => node !== b.triggers[position]);
   return index >= 0 && inheritsFrom(a.triggers[index], b.triggers[index]);
-}
-
-function isMoreSpecific(a: Case, b: Case): boolean {
-  return a.triggers.every((node, index) => inheritsFrom(node, b.triggers[index]));
-}
-
-function reportAmbiguity(operation: Operation, chosen: Case, other: Case, nodes: TreeNode[], reporter: Reporter): void {
-  const [used, unused] = [chosen, other].map(({ triggers }) => `${operation.name}(${namesOf(triggers)})`);
-  reporter.warning(
-    "ambiguous-case",
-    other.location,
-    `${unused} and ${used} both match (${namesOf(nodes)}): treecc uses ${used}`,
-    [{ message: "case that treecc uses", location: chosen.location }],
-  );
-}
-
-function reportUnreachable(cases: Case[], reachable: Set<Case>, ambiguous: Set<Case>, reporter: Reporter): void {
-  for (const candidate of cases) {
-    const matchesSomething = candidate.triggers.every((node) => concreteNodes(node).length > 0);
-    if (reachable.has(candidate) || ambiguous.has(candidate) || !matchesSomething) continue;
-    reporter.warning("unreachable-case", candidate.location, "this case never runs: more specific cases cover everything it handles");
-  }
-}
-
-function namesOf(nodes: TreeNode[]): string {
-  return nodes.map(({ name }) => name).join(", ");
 }
