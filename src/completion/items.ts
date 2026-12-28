@@ -1,9 +1,8 @@
 import { isMissing, triggerRoots } from "../linter/dispatch.ts";
 import { inheritsFrom, type Case, type Operation, type Specification, type TreeNode } from "../linter/model.ts";
-import { checkOptionLanguage, languageNames, needsValue, optionNames, ownershipModes } from "../linter/options.ts";
-import type { Language } from "../linter/options.ts";
+import { checkOptionLanguage, options, type Language } from "../linter/options.ts";
 import type { Context } from "../linter/parser.ts";
-import { directiveDocs, optionDocs } from "./documentation.ts";
+import { directiveDocs } from "./documentation.ts";
 import snippets from "./snippets.json" with { type: "json" };
 
 export interface Item {
@@ -36,7 +35,7 @@ export function itemsFor(context: Context, spec: Specification, isCurrentCase: (
       ...(includes(context.used, "%operation") ? [{ label: "void", kind: "type", group: 0 } as const] : []),
       ...directiveItems(["%virtual", "%inline", "%split"].filter((flag) => !includes(context.used, flag))),
     ];
-    case "option": return optionNames.map((name) => optionItem(name, spec.language));
+    case "option": return Object.keys(options).map((name) => optionItem(name, spec.language));
     case "option-value": return optionValueItems(context.option, context.isQuoted);
     case "type-argument": return typeArgumentItems(spec);
     case "trigger": return triggerItems(spec, context.operation, context.previous, isCurrentCase);
@@ -111,22 +110,23 @@ function typeArgumentItems(spec: Specification): Item[] {
 }
 
 function optionItem(name: string, language: Language): Item {
+  const { accepts, values, documentation } = options[name];
   const isSupported = checkOptionLanguage(name, language) === undefined;
   return {
     label: name,
     kind: "option",
-    snippet: needsValue(name) ? `${name} = ` : name,
+    snippet: accepts ? `${name} = ` : name,
     detail: isSupported ? undefined : `not available in ${language}`,
-    documentation: optionDocs[name],
+    documentation,
     group: name === "lang" ? 0 : isSupported ? 1 : 2,
-    suggestsMore: name === "lang" || name === "ownership",
+    suggestsMore: values !== undefined,
   };
 }
 
 function optionValueItems(option: string, isQuoted: boolean): Item[] {
-  if (option === "ownership") return ownershipModes.map((label, group) => ({ label, kind: "value", group }));
-  if (option !== "lang") return [];
-  return languageNames.map((name, group) => ({ label: isQuoted ? name : `"${name}"`, kind: "value", group }));
+  const values = (Object.hasOwn(options, option) && options[option].values) || [];
+  const needsQuotes = !isQuoted && values.some((value) => /\W/.test(value));
+  return values.map((value, group) => ({ label: needsQuotes ? `"${value}"` : value, kind: "value", group }));
 }
 
 function triggerItems(

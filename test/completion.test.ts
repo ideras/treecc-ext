@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contextAfter } from "../src/completion/context.ts";
-import { directiveDocs, optionDocs } from "../src/completion/documentation.ts";
+import { directiveDocs } from "../src/completion/documentation.ts";
 import { itemsFor, type Item } from "../src/completion/items.ts";
 import snippets from "../src/completion/snippets.json" with { type: "json" };
 import { lint, parse } from "../src/linter/index.ts";
 import { keywords } from "../src/linter/lexer.ts";
-import { optionNames } from "../src/linter/options.ts";
+import { options } from "../src/linter/options.ts";
 
 const nodes = `%option lang = "C++"
 %node Expr %abstract %typedef
@@ -154,7 +154,7 @@ test("C++17 fields can own or borrow a node", () => {
 test("accepting %option suggests the options", () => {
   const item = suggest("").find(({ label }) => label === "%option")!;
   assert.ok(item.suggestsMore);
-  assert.deepEqual(labels(item.snippet!).toSorted(), optionNames.toSorted());
+  assert.deepEqual(labels(item.snippet!).toSorted(), Object.keys(options).toSorted());
 });
 
 test("options for other languages come last", () => {
@@ -174,9 +174,8 @@ test("operations are suggested where a case can start", () => {
   assert.deepEqual(labels(`${text}print(Add), `), ["print"]);
 });
 
-test("every directive and option is documented", () => {
+test("every directive is documented", () => {
   assert.deepEqual(Object.keys(directiveDocs).filter((name) => name !== "%{").sort(), [...keywords].sort());
-  assert.deepEqual(Object.keys(optionDocs).sort(), [...optionNames].sort());
 });
 
 test("templates have valid syntax", () => {
